@@ -1,0 +1,2282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TRex 控制台 · TREX WEB</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #38bdf8;
+            --accent-glow: 0 0 16px rgba(56,189,248,0.3);
+            --bg-base: #020814;
+            --bg-panel: rgba(10, 18, 35, 0.9);
+            --bg-input: rgba(6, 13, 26, 0.8);
+            --border: rgba(96, 165, 250, 0.18);
+            --border-hover: rgba(56,189,248,0.45);
+            --text-primary: #e2e8f0;
+            --text-muted: #64748b;
+            --text-accent: #7dd3fc;
+            --green: #10b981;
+            --red: #f87171;
+            --amber: #f59e0b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body {
+            min-height: 100vh;
+            background: var(--bg-base);
+            font-family: 'Rajdhani', sans-serif;
+            color: var(--text-primary);
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse 70% 50% at 15% 15%, rgba(56,189,248,0.04) 0%, transparent 60%),
+                radial-gradient(ellipse 50% 40% at 85% 85%, rgba(14,165,233,0.05) 0%, transparent 60%);
+        }
+
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px);
+        }
+
+        /* ── Header ── */
+        .header {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(16px);
+        }
+
+        .header::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-brand svg {
+            width: 28px; height: 28px;
+            filter: drop-shadow(0 0 6px rgba(56,189,248,0.5));
+        }
+
+        .header-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1rem;
+            letter-spacing: 0.2em;
+            color: #f1f5f9;
+            text-shadow: 0 0 12px rgba(56,189,248,0.3);
+        }
+
+        .header-sub {
+            font-size: 0.7rem;
+            letter-spacing: 0.15em;
+            color: var(--accent);
+            opacity: 0.75;
+            margin-top: 2px;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.78rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 5px 12px;
+            border-radius: 6px;
+            border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .nav-links a:hover {
+            color: var(--accent);
+            border-color: rgba(56,189,248,0.25);
+            background: rgba(56,189,248,0.06);
+        }
+
+        .nav-links a.nav-danger { color: rgba(248,113,113,0.7); }
+        .nav-links a.nav-danger:hover {
+            color: #fca5a5;
+            border-color: rgba(248,113,113,0.25);
+            background: rgba(248,113,113,0.06);
+        }
+
+        .nav-divider {
+            width: 1px; height: 16px;
+            background: var(--border);
+            margin: 0 4px;
+        }
+
+        /* ── Layout ── */
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            margin-top: 60px;
+            padding: 20px;
+            display: flex;
+            gap: 20px;
+        }
+
+        /* ── Panels ── */
+        .panel {
+            flex: 1;
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 24px;
+            backdrop-filter: blur(16px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .panel::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        }
+
+        .panel-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.9rem;
+            letter-spacing: 0.2em;
+            color: var(--text-accent);
+            text-align: center;
+            margin-bottom: 24px;
+            text-transform: uppercase;
+        }
+
+        /* ── Tooltip ── */
+        .tooltip-container {
+            position: relative;
+            display: inline-block;
+        }
+
+        .tooltip-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px; height: 16px;
+            background: rgba(56,189,248,0.2);
+            border: 1px solid rgba(56,189,248,0.4);
+            border-radius: 50%;
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: bold;
+            margin-left: 5px;
+            cursor: help;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        .tooltip-text {
+            visibility: hidden;
+            opacity: 0;
+            width: 280px;
+            background: rgba(6, 13, 26, 0.98);
+            color: var(--text-primary);
+            text-align: center;
+            border-radius: 8px;
+            padding: 10px 12px;
+            position: absolute;
+            z-index: 1000;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -140px;
+            border: 1px solid var(--border);
+            font-size: 12px;
+            transition: opacity 0.2s;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+            letter-spacing: 0.03em;
+        }
+
+        .tooltip-text::after {
+            content: "";
+            position: absolute;
+            top: 100%; left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: var(--border) transparent transparent transparent;
+        }
+
+        .tooltip-container:hover .tooltip-text {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        /* ── Form ── */
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.72rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .required { color: var(--red); }
+
+        .form-input, .form-select {
+            width: 100%;
+            padding: 10px 14px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 500;
+            letter-spacing: 0.04em;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            box-sizing: border-box;
+        }
+
+        .form-input::placeholder { color: #334155; }
+        .form-select option { background: #0d1421; }
+        .form-select {
+            scrollbar-width: thin;
+            scrollbar-color: #334155 transparent;
+        }
+        .form-select::-webkit-scrollbar {
+            width: 8px;
+        }
+        .form-select::-webkit-scrollbar-track {
+            background: transparent;
+            border-radius: 999px;
+        }
+        .form-select::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #1e293b, #334155);
+            border-radius: 999px;
+            border: 1px solid rgba(15, 23, 42, 0.85);
+        }
+        .form-select::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, #334155, #475569);
+        }
+
+        .form-input:focus, .form-select:focus {
+            outline: none;
+            border-color: var(--border-hover);
+            box-shadow: 0 0 0 3px rgba(56,189,248,0.08), var(--accent-glow);
+        }
+
+        /* ── Mode selector ── */
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .mode-option {
+            flex: 1;
+            padding: 14px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.25s;
+            color: var(--text-muted);
+        }
+
+        .mode-option strong {
+            display: block;
+            font-size: 0.9rem;
+            letter-spacing: 0.08em;
+            margin-bottom: 4px;
+        }
+
+        .mode-option small {
+            font-size: 0.7rem;
+            letter-spacing: 0.1em;
+            font-family: 'Share Tech Mono', monospace;
+            opacity: 0.6;
+        }
+
+        .mode-option:hover {
+            border-color: var(--border-hover);
+            background: rgba(56,189,248,0.06);
+            color: var(--text-accent);
+        }
+
+        .mode-option.selected {
+            border-color: var(--green);
+            background: rgba(16,185,129,0.08);
+            color: var(--green);
+        }
+
+        .mode-option.selected small { opacity: 0.7; }
+
+        /* ── Buttons ── */
+        .btn {
+            padding: 10px 22px;
+            border: 1px solid var(--border-hover);
+            border-radius: 8px;
+            background: linear-gradient(135deg, rgba(56,189,248,0.15), rgba(14,165,233,0.25));
+            color: #e0f2fe;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.82rem;
+            letter-spacing: 0.15em;
+            cursor: pointer;
+            transition: all 0.25s;
+            margin: 0 8px 8px 0;
+        }
+
+        .btn:hover {
+            box-shadow: var(--accent-glow);
+            transform: translateY(-1px);
+            background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(14,165,233,0.35));
+        }
+
+        .btn:disabled {
+            background: rgba(30,40,60,0.5);
+            border-color: var(--border);
+            color: var(--text-muted);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-danger {
+            border-color: rgba(248,113,113,0.4);
+            background: linear-gradient(135deg, rgba(220,38,38,0.15), rgba(185,28,28,0.25));
+            color: #fca5a5;
+        }
+
+        .btn-danger:hover {
+            box-shadow: 0 0 16px rgba(248,113,113,0.25);
+            background: linear-gradient(135deg, rgba(220,38,38,0.25), rgba(185,28,28,0.35));
+        }
+
+        /* ── Status cards ── */
+        .status-card {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 18px;
+            margin-bottom: 14px;
+        }
+
+        .status-running  { border-color: rgba(16,185,129,0.4); }
+        .status-completed { border-color: rgba(107,114,128,0.4); }
+        .status-stopped  { border-color: rgba(245,158,11,0.4); }
+
+        .status-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .status-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.85rem;
+            letter-spacing: 0.15em;
+            color: var(--green);
+        }
+
+        .status-badge {
+            padding: 3px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-family: 'Share Tech Mono', monospace;
+            letter-spacing: 0.1em;
+        }
+
+        .badge-running   { background: rgba(16,185,129,0.12); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+        .badge-completed { background: rgba(107,114,128,0.12); color: #9ca3af; border: 1px solid rgba(107,114,128,0.3); }
+        .badge-stopped   { background: rgba(245,158,11,0.12); color: var(--amber); border: 1px solid rgba(245,158,11,0.3); }
+
+        .status-info {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.8;
+            letter-spacing: 0.03em;
+        }
+
+        .status-info strong { color: var(--text-accent); font-weight: 500; }
+
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: rgba(56,189,248,0.08);
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--green), #059669);
+            transition: width 0.3s ease;
+        }
+
+        /* ── Messages ── */
+        #message-area { position: relative; min-height: 0; }
+
+        .message {
+            position: absolute;
+            left: 50%; transform: translateX(-50%);
+            top: -8px;
+            max-width: 420px;
+            width: fit-content;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            letter-spacing: 0.04em;
+            text-align: center;
+            white-space: nowrap;
+            z-index: 10;
+        }
+
+        .message.success { background: rgba(16,185,129,0.1); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+        .message.error   { background: rgba(239,68,68,0.1); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+        .message.info    { background: rgba(56,189,248,0.08); color: var(--text-accent); border: 1px solid rgba(56,189,248,0.25); }
+
+        .no-task {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.82rem;
+            letter-spacing: 0.1em;
+            font-family: 'Share Tech Mono', monospace;
+            padding: 48px 20px;
+            opacity: 0.6;
+        }
+
+        /* ── Loading spinner ── */
+        .loading {
+            display: inline-block;
+            width: 16px; height: 16px;
+            border: 2px solid rgba(56,189,248,0.15);
+            border-radius: 50%;
+            border-top-color: var(--accent);
+            animation: spin 0.8s linear infinite;
+            vertical-align: middle;
+            margin-right: 6px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── Modal ── */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(4px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.25s;
+        }
+
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+
+        .confirm-modal {
+            background: rgba(10, 18, 35, 0.98);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 32px;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.8);
+            transform: scale(0.9);
+            transition: transform 0.25s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .confirm-modal::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(248,113,113,0.6), transparent);
+        }
+
+        .modal-overlay.active .confirm-modal { transform: scale(1); }
+
+        .modal-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.9rem;
+            letter-spacing: 0.2em;
+            color: var(--red);
+            text-align: center;
+            margin-bottom: 14px;
+        }
+
+        .modal-message {
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            margin-bottom: 28px;
+            text-align: center;
+            line-height: 1.6;
+            letter-spacing: 0.03em;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .modal-btn {
+            padding: 9px 24px;
+            border-radius: 8px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.78rem;
+            letter-spacing: 0.12em;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid;
+        }
+
+        .modal-btn-cancel {
+            background: transparent;
+            border-color: var(--border);
+            color: var(--text-muted);
+        }
+        .modal-btn-cancel:hover { border-color: var(--border-hover); color: var(--text-accent); }
+
+        .modal-btn-confirm {
+            background: rgba(220,38,38,0.15);
+            border-color: rgba(248,113,113,0.4);
+            color: #fca5a5;
+        }
+        .modal-btn-confirm:hover { background: rgba(220,38,38,0.25); box-shadow: 0 0 14px rgba(248,113,113,0.2); }
+
+        /* IP range inline */
+        .ip-range {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .ip-range .form-input { flex: 1; }
+        .ip-sep { color: var(--text-muted); font-size: 0.8rem; flex-shrink: 0; }
+
+        /* inline two-col */
+        .col2 { display: flex; gap: 12px; }
+        .col2 > div { flex: 1; }
+        .col2 label { font-size: 0.7rem; }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .metric-tile {
+            background: rgba(6, 13, 26, 0.72);
+            border: 1px solid rgba(56,189,248,0.14);
+            border-radius: 10px;
+            padding: 12px 14px;
+        }
+
+        .metric-label {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .metric-value {
+            font-family: 'Share Tech Mono', monospace;
+            color: var(--text-primary);
+            font-size: 1rem;
+            letter-spacing: 0.05em;
+        }
+
+        .metric-sub {
+            margin-top: 6px;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+        }
+
+        .config-meta {
+            margin-top: 10px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(56,189,248,0.16);
+            background: rgba(6, 13, 26, 0.68);
+        }
+
+        .config-meta-title {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .config-meta-name {
+            color: var(--text-primary);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.78rem;
+            letter-spacing: 0.08em;
+        }
+
+        .config-meta-badge {
+            flex-shrink: 0;
+            padding: 3px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(56,189,248,0.24);
+            color: var(--text-accent);
+            font-size: 0.68rem;
+            letter-spacing: 0.1em;
+        }
+
+        .config-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px 14px;
+            margin-top: 10px;
+        }
+
+        .config-meta-line {
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .config-meta-line strong {
+            color: var(--text-accent);
+            font-weight: 500;
+        }
+
+        .config-meta-note {
+            margin-top: 10px;
+            font-size: 0.75rem;
+            color: var(--amber);
+            line-height: 1.6;
+        }
+
+        .startup-progress {
+            display: none;
+            margin: 12px 0 16px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(56,189,248,0.18);
+            background: rgba(6, 13, 26, 0.78);
+        }
+
+        .startup-progress.active {
+            display: block;
+        }
+
+        .startup-progress-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .startup-progress-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.76rem;
+            letter-spacing: 0.12em;
+            color: var(--text-accent);
+            text-transform: uppercase;
+        }
+
+        .startup-progress-percent {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.74rem;
+            color: var(--text-primary);
+        }
+
+        .startup-progress-track {
+            width: 100%;
+            height: 10px;
+            border-radius: 999px;
+            overflow: hidden;
+            background: rgba(148,163,184,0.12);
+            border: 1px solid rgba(56,189,248,0.12);
+        }
+
+        .startup-progress-fill {
+            width: 0%;
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(14,165,233,0.88), rgba(16,185,129,0.88));
+            box-shadow: 0 0 18px rgba(56,189,248,0.24);
+            transition: width 0.35s ease;
+        }
+
+        .startup-progress-message {
+            margin-top: 8px;
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+            letter-spacing: 0.04em;
+        }
+
+        .detail-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .chart-panel,
+        .ports-panel,
+        .telemetry-note {
+            background: rgba(6, 13, 26, 0.72);
+            border: 1px solid rgba(56,189,248,0.14);
+            border-radius: 10px;
+            padding: 14px;
+        }
+
+        .chart-head,
+        .ports-head,
+        .detail-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            gap: 10px;
+        }
+
+        .chart-title,
+        .ports-title,
+        .detail-title {
+            font-family: 'Share Tech Mono', monospace;
+            color: var(--text-accent);
+            font-size: 0.76rem;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+        }
+
+        .chart-meta,
+        .detail-meta {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+        }
+
+        .chart-shell {
+            display: grid;
+            grid-template-columns: 70px minmax(0, 1fr);
+            gap: 10px;
+            align-items: stretch;
+        }
+
+        .chart-y-axis {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            font-family: 'Share Tech Mono', monospace;
+            letter-spacing: 0.04em;
+            text-align: right;
+        }
+
+        .chart-svg {
+            display: block;
+            width: 100%;
+            height: 260px;
+            border-radius: 8px;
+            background: linear-gradient(180deg, rgba(56,189,248,0.05), rgba(2,8,20,0.18));
+        }
+
+        .chart-placeholder {
+            min-height: 180px;
+            border-radius: 8px;
+            border: 1px dashed rgba(56,189,248,0.16);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            letter-spacing: 0.08em;
+            text-align: center;
+            padding: 24px;
+        }
+
+        .chart-legend {
+            margin-top: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            letter-spacing: 0.04em;
+        }
+
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .legend-swatch {
+            width: 10px;
+            height: 10px;
+            border-radius: 999px;
+        }
+
+        .legend-swatch.tx { background: #38bdf8; box-shadow: 0 0 8px rgba(56,189,248,0.45); }
+        .legend-swatch.rx { background: #10b981; box-shadow: 0 0 8px rgba(16,185,129,0.45); }
+
+        .ports-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .port-card {
+            border: 1px solid rgba(56,189,248,0.12);
+            border-radius: 10px;
+            padding: 12px;
+            background: rgba(2, 8, 20, 0.45);
+        }
+
+        .port-title {
+            font-family: 'Share Tech Mono', monospace;
+            color: var(--text-accent);
+            font-size: 0.74rem;
+            letter-spacing: 0.12em;
+            margin-bottom: 8px;
+        }
+
+        .port-line {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            line-height: 1.7;
+        }
+
+        .port-line strong {
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        .telemetry-note {
+            color: var(--amber);
+            font-size: 0.76rem;
+            letter-spacing: 0.04em;
+            line-height: 1.6;
+        }
+
+        .detail-modal {
+            width: min(1180px, 94vw);
+            max-height: 88vh;
+            overflow: auto;
+            background: rgba(10, 18, 35, 0.98);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            padding-right: 4px;
+            box-shadow: 0 24px 80px rgba(0,0,0,0.65);
+            position: relative;
+            scrollbar-width: thin;
+            scrollbar-color: #334155 transparent;
+        }
+        #detail-content {
+            scrollbar-width: thin;
+            scrollbar-color: #334155 transparent;
+        }
+        .detail-modal::-webkit-scrollbar,
+        #detail-content::-webkit-scrollbar {
+            width: 8px;
+        }
+        .detail-modal::-webkit-scrollbar-track,
+        #detail-content::-webkit-scrollbar-track {
+            background: transparent;
+            border-radius: 999px;
+        }
+        .detail-modal::-webkit-scrollbar-thumb,
+        #detail-content::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #1e293b, #334155);
+            border-radius: 999px;
+            border: 1px solid rgba(15, 23, 42, 0.85);
+        }
+        .detail-modal::-webkit-scrollbar-thumb:hover,
+        #detail-content::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, #334155, #475569);
+        }
+
+        .detail-modal::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        }
+
+        .detail-actions {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 18px;
+        }
+
+        @media (max-width: 1100px) {
+            .metrics-grid,
+            .ports-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 720px) {
+            .metrics-grid,
+            .ports-grid,
+            .container,
+            .col2,
+            .chart-shell {
+                grid-template-columns: 1fr;
+                flex-direction: column;
+            }
+
+            .chart-y-axis {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <div class="header">
+        <div class="header-brand">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <polygon points="24,4 44,36 4,36" stroke="#38bdf8" stroke-width="2" fill="rgba(56,189,248,0.08)"/>
+                <polygon points="24,12 38,34 10,34" stroke="rgba(56,189,248,0.4)" stroke-width="1" fill="none"/>
+                <circle cx="24" cy="28" r="3" fill="#38bdf8" opacity="0.9"/>
+            </svg>
+            <div>
+                <div class="header-title">TREX WEB</div>
+                <div class="header-sub">TREX 控制台</div>
+            </div>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('index') }}">返回终端</a>
+            <a href="{{ url_for('network_ports') }}">网口配置</a>
+            <a href="{{ url_for('astf_editor') }}">ASTF 配置</a>
+            <a href="{{ url_for('trex_docs') }}">使用文档</a>
+            {% if is_admin %}
+            <div class="nav-divider"></div>
+            <a href="{{ url_for('trex_admin') }}">任务管理</a>
+            <a href="{{ url_for('iptables_management') }}">管理主机</a>
+            {% endif %}
+            <div class="nav-divider"></div>
+            <a href="{{ url_for('change_password') }}">修改密码</a>
+            <a href="{{ url_for('logout') }}" class="nav-danger">退出登录</a>
+        </div>
+    </div>
+
+    <div class="container">
+
+        <!-- 左侧控制面板 -->
+        <div class="panel">
+            <h2 class="panel-title">— 启动 TRex 任务 —</h2>
+            <div id="message-area"></div>
+
+            <form id="trex-form">
+                <!-- 模式选择 -->
+                <!-- 模式选择 -->
+                <div class="form-group">
+                    <label>模式选择 <span class="required">*</span></label>
+                    <div class="mode-selector">
+                        <div class="mode-option" data-mode="stl">
+                            <strong>STL 模式</strong>
+                            <small>Stateless / BPS</small>
+                        </div>
+                        <div class="mode-option" data-mode="astf">
+                            <strong>ASTF 模式</strong>
+                            <small>Advanced Stateful</small>
+                        </div>
+                        <div class="mode-option" data-mode="replay">
+                            <strong>回放包模式</strong>
+                            <small>Packet Replay</small>
+                        </div>
+                        <div class="mode-option" data-mode="re2pcap">
+                            <strong>RE2PCAP</strong>
+                            <small>Download & ASTF</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 配置文件 -->
+                <div class="form-group" id="config-group">
+                    <label for="config-file">配置文件 <span class="required">*</span></label>
+                    <select id="config-file" class="form-select" required>
+                        <option value="">请先选择模式</option>
+                    </select>
+                    <div id="config-file-hint" style="margin-top:8px;color:var(--text-muted);font-size:0.78rem;letter-spacing:0.04em;line-height:1.6;">请选择要运行的配置文件。</div>
+                    <div id="config-file-meta" class="config-meta" style="display:none;"></div>
+                </div>
+
+                <!-- 运行时间 -->
+                <div class="form-group" id="duration-group">
+                    <label for="duration">运行时间 (秒) <span class="required">*</span></label>
+                    <input type="number" id="duration" class="form-input" required min="1" placeholder="例如: 300">
+                </div>
+
+                <!-- ASTF 倍率 -->
+                <div class="form-group" id="multiplier-group">
+                    <label for="multiplier">
+                        倍率 (可选)
+                        <span class="tooltip-container">
+                            <span class="tooltip-icon">?</span>
+                            <span class="tooltip-text">流量倍率，留空则使用默认值</span>
+                        </span>
+                    </label>
+                    <input type="number" id="multiplier" class="form-input" min="0.1" step="0.1" placeholder="例如: 1.5">
+                </div>
+
+                <div id="stl-params" style="display: none;">
+                    <div class="form-group">
+                        <div class="col2">
+                            <div>
+                                <label for="stl-rate-mode">速率类型</label>
+                                <select id="stl-rate-mode" class="form-select">
+                                    <option value="multiplier">倍率</option>
+                                    <option value="pps">PPS</option>
+                                    <option value="bps_l1">L1 带宽</option>
+                                    <option value="bps_l2">L2 带宽</option>
+                                    <option value="percentage">链路占比</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="stl-rate-value">速率值</label>
+                                <input type="text" id="stl-rate-value" class="form-input" placeholder="例如: 1.5">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <div id="stl-rate-hint" style="color:var(--text-muted);font-size:0.76rem;letter-spacing:0.04em;line-height:1.6;">倍率模式下留空则沿用默认 profile 速率；切换到 PPS/BPS/% 后可输入例如 100kpps、500mbps、10%。</div>
+                    </div>
+                </div>
+
+                <div id="astf-params" style="display: none;">
+                    <div class="form-group">
+                        <div class="col2">
+                            <div>
+                                <label>每秒会话数 (可选)</label>
+                                <input type="number" id="astf-cps" class="form-input" min="0.1" step="0.1" placeholder="例如: 2.5">
+                            </div>
+                            <div>
+                                <label>IP 偏移 (可选)</label>
+                                <input type="text" id="astf-ip-offset" class="form-input" placeholder="例如: 1.0.0.0">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>客户端 IP 范围 (可选)</label>
+                        <div class="ip-range">
+                            <input type="text" id="astf-client-ip-start" class="form-input" placeholder="起始IP: 16.0.0.1">
+                            <span class="ip-sep">至</span>
+                            <input type="text" id="astf-client-ip-end" class="form-input" placeholder="结束IP: 16.0.0.254">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>服务端 IP 范围 (可选)</label>
+                        <div class="ip-range">
+                            <input type="text" id="astf-server-ip-start" class="form-input" placeholder="起始IP: 48.0.0.1">
+                            <span class="ip-sep">至</span>
+                            <input type="text" id="astf-server-ip-end" class="form-input" placeholder="结束IP: 48.0.0.254">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 回放包模式参数 -->
+                <div id="replay-params" style="display: none;">
+                    <div class="form-group">
+                        <div class="col2">
+                            <div>
+                                <label>运行时间 (秒)</label>
+                                <input type="number" id="duration-replay" class="form-input" min="1" placeholder="例如: 300">
+                            </div>
+                            <div>
+                                <label>每秒会话数</label>
+                                <input type="number" id="cps" class="form-input" required min="1" placeholder="例如: 25">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <div class="col2">
+                            <div>
+                                <label>AV</label>
+                                <input type="number" id="av-num" class="form-input" required min="1" placeholder="获取中...">
+                            </div>
+                            <div>
+                                <label>IPS</label>
+                                <input type="number" id="ips-num" class="form-input" required min="1" placeholder="获取中...">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>服务端 IP 范围</label>
+                        <div class="ip-range">
+                            <input type="text" id="server-ip-start" class="form-input" required placeholder="起始IP: 1.1.1.1">
+                            <span class="ip-sep">至</span>
+                            <input type="text" id="server-ip-end" class="form-input" required placeholder="结束IP: 1.1.1.10">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>客户端 IP 范围</label>
+                        <div class="ip-range">
+                            <input type="text" id="client-ip-start" class="form-input" required placeholder="起始IP: 2.2.2.100">
+                            <span class="ip-sep">至</span>
+                            <input type="text" id="client-ip-end" class="form-input" required placeholder="结束IP: 2.2.2.110">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="re2pcap-params" style="display: none;">
+                    <div class="form-group">
+                        <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                            <span>pcap链接</span>
+                            <a href="http://192.168.168.243:5008/pcap-parser" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;padding:6px 12px;border-radius:999px;border:1px solid rgba(56,189,248,0.28);background:rgba(56,189,248,0.12);font-size:0.7rem;color:var(--text-accent);letter-spacing:0.08em;text-decoration:none;line-height:1;">获取链接</a>
+                        </label>
+                        <input type="url" id="re2pcap-url" class="form-input" placeholder="例如: http://example.com/re2pcap.zip">
+                    </div>
+                    <div class="form-group">
+                        <div class="col2">
+                            <div>
+                                <label>运行时间 (秒)</label>
+                                <input type="number" id="duration-re2pcap" class="form-input" min="1" placeholder="例如: 300">
+                            </div>
+                            <div>
+                                <label>每秒会话数</label>
+                                <input type="number" id="re2pcap-cps" class="form-input" required min="0.1" step="0.1" placeholder="例如: 25">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>服务端 IP 范围</label>
+                        <div class="ip-range">
+                            <input type="text" id="re2pcap-server-ip-start" class="form-input" required placeholder="起始IP: 1.1.1.1">
+                            <span class="ip-sep">至</span>
+                            <input type="text" id="re2pcap-server-ip-end" class="form-input" required placeholder="结束IP: 1.1.1.10">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>客户端 IP 范围</label>
+                        <div class="ip-range">
+                            <input type="text" id="re2pcap-client-ip-start" class="form-input" required placeholder="起始IP: 2.2.2.100">
+                            <span class="ip-sep">至</span>
+                            <input type="text" id="re2pcap-client-ip-end" class="form-input" required placeholder="结束IP: 2.2.2.110">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="startup-progress" class="startup-progress">
+                    <div class="startup-progress-head">
+                        <div class="startup-progress-title">启动进度</div>
+                        <div id="startup-progress-percent" class="startup-progress-percent">0%</div>
+                    </div>
+                    <div class="startup-progress-track">
+                        <div id="startup-progress-fill" class="startup-progress-fill"></div>
+                    </div>
+                    <div id="startup-progress-message" class="startup-progress-message">等待启动任务...</div>
+                </div>
+
+                <button type="submit" id="start-btn" class="btn">
+                    <span class="loading" style="display: none;"></span>
+                    启动任务
+                </button>
+                <button type="button" class="btn" onclick="refreshStatus()">刷新状态</button>
+            </form>
+        </div>
+
+        <!-- 右侧任务状态 -->
+        <div class="panel">
+            <h2 class="panel-title">— 任务状态 —</h2>
+            <div id="task-status">
+                <div class="loading" style="display: block; margin: 20px auto;"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 确认弹窗 -->
+    <div id="confirm-modal" class="modal-overlay">
+        <div class="confirm-modal">
+            <div class="modal-title">⚠ 确认操作</div>
+            <div class="modal-message" id="modal-message"></div>
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-cancel" onclick="hideConfirmModal()">取消</button>
+                <button class="modal-btn modal-btn-confirm" id="modal-confirm-btn">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="detail-modal" class="modal-overlay">
+        <div class="detail-modal">
+            <div class="detail-head">
+                <div class="detail-title">实时流量详情</div>
+                <div class="detail-meta" id="detail-meta">等待任务数据</div>
+            </div>
+            <div id="detail-content" class="detail-grid">
+                <div class="chart-placeholder">启动任务后，这里会显示实时指标、趋势图和端口说明</div>
+            </div>
+            <div class="detail-actions">
+                <button class="modal-btn modal-btn-cancel" onclick="hideDetailModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    let selectedMode = '';
+    let currentTask = null;
+    let currentTaskId = null;
+    let currentLiveStats = null;
+    let currentLiveStatsError = null;
+    let statusTimer = null;
+    let startProgressTimer = null;
+    let startProgressHideTimer = null;
+    let liveStatsHistory = [];
+    let astfFileCatalog = [];
+    let stlFileCatalog = [];
+    const LIVE_HISTORY_LIMIT = 30;
+
+    function renderConfigMeta(fileInfo) {
+        const panel = document.getElementById('config-file-meta');
+        if (!fileInfo) {
+            panel.style.display = 'none';
+            panel.innerHTML = '';
+            return;
+        }
+
+        const trafficModelMap = {
+            burst: '突发型',
+            continuous: '持续型',
+            unknown: '未识别'
+        };
+        panel.innerHTML = `
+            <div class="config-meta-title">
+                <div class="config-meta-name">${fileInfo.filename}</div>
+                <div class="config-meta-badge">${fileInfo.category || '通用配置'}</div>
+            </div>
+            <div class="config-meta-line">${fileInfo.summary || ''}</div>
+            <div class="config-meta-grid">
+                <div class="config-meta-line"><strong>流量模型:</strong> ${trafficModelMap[fileInfo.traffic_model] || '未识别'}</div>
+                <div class="config-meta-line"><strong>协议:</strong> ${(fileInfo.protocols || []).join(' / ')}</div>
+                <div class="config-meta-line"><strong>流条目:</strong> ${fileInfo.stream_count || 0}</div>
+                <div class="config-meta-line"><strong>适用场景:</strong> ${fileInfo.use_case || '-'}</div>
+                <div class="config-meta-line"><strong>推荐速率:</strong> ${fileInfo.rate_advice || '-'}</div>
+            </div>
+            <div class="config-meta-note">${fileInfo.risk_note || ''}</div>
+        `;
+        panel.style.display = 'block';
+    }
+
+    function handleStlConfigSelection() {
+        const value = document.getElementById('config-file').value;
+        const fileInfo = stlFileCatalog.find(item => item.value === value);
+        if (!value || !fileInfo) {
+            renderConfigMeta(null);
+            updateConfigFileHint('STL 配置已按类型分组，建议先看下方说明再起流。');
+            return;
+        }
+        renderConfigMeta(fileInfo);
+        updateConfigFileHint(`${fileInfo.category} · ${fileInfo.summary}`, false);
+    }
+
+    function updateConfigFileHint(message, isMuted = true) {
+        const hint = document.getElementById('config-file-hint');
+        hint.textContent = message;
+        hint.style.color = isMuted ? 'var(--text-muted)' : 'var(--text-accent)';
+    }
+
+    function applyAstfProfileDefaults(metadata) {
+        if (!metadata) return;
+        if (metadata.astf_cps !== undefined && metadata.astf_cps !== null) {
+            document.getElementById('astf-cps').value = metadata.astf_cps;
+        }
+        if (metadata.ip_offset) {
+            document.getElementById('astf-ip-offset').value = metadata.ip_offset;
+        }
+        if (Array.isArray(metadata.client_range) && metadata.client_range.length >= 2) {
+            document.getElementById('astf-client-ip-start').value = metadata.client_range[0] || '';
+            document.getElementById('astf-client-ip-end').value = metadata.client_range[1] || '';
+        }
+        if (Array.isArray(metadata.server_range) && metadata.server_range.length >= 2) {
+            document.getElementById('astf-server-ip-start').value = metadata.server_range[0] || '';
+            document.getElementById('astf-server-ip-end').value = metadata.server_range[1] || '';
+        }
+    }
+
+    async function handleAstfConfigSelection() {
+        const select = document.getElementById('config-file');
+        const value = select.value;
+        const fileInfo = astfFileCatalog.find(item => item.value === value);
+
+        if (!value) {
+            updateConfigFileHint('ASTF 模式支持同时选择内置模板与 customize 自定义模板。');
+            return;
+        }
+
+        if (!fileInfo) {
+            updateConfigFileHint('已选择配置文件。', false);
+            return;
+        }
+
+        if (fileInfo.scope !== 'customize') {
+            updateConfigFileHint(`已选择内置模板: ${fileInfo.filename}。如需自动回填下方参数，请选择 customize 自定义模板。`);
+            return;
+        }
+
+        try {
+            const response = await fetch(`/trex/astf/profile?filename=${encodeURIComponent(value)}`);
+            const data = await response.json();
+            if (!data.success) {
+                updateConfigFileHint(data.error || '读取自定义配置失败');
+                return;
+            }
+            applyAstfProfileDefaults(data.metadata || {});
+            updateConfigFileHint(`已从 ${data.ref_name || data.filename} 自动回填 IP 范围、IP Offset 和每秒会话数。`, false);
+        } catch (error) {
+            updateConfigFileHint('读取自定义配置失败: ' + error.message);
+        }
+    }
+
+    function updateStlRateHint() {
+        const rateMode = document.getElementById('stl-rate-mode').value;
+        const input = document.getElementById('stl-rate-value');
+        const hint = document.getElementById('stl-rate-hint');
+        const mapping = {
+            multiplier: { placeholder: '例如: 1.5', hint: '倍率模式下留空则沿用默认 profile 速率。' },
+            pps: { placeholder: '例如: 100kpps', hint: '按包速率发流，支持 pps / kpps / mpps。' },
+            bps_l1: { placeholder: '例如: 500mbps', hint: '按 L1 带宽发流，第一版通过 TRex 的 -m bps 表达式下发。' },
+            bps_l2: { placeholder: '例如: 500mbps', hint: '按 L2 带宽规划输入，第一版先按 TRex 的 -m bps 表达式执行。' },
+            percentage: { placeholder: '例如: 10%', hint: '按链路占比发流，支持直接输入百分比。' }
+        };
+        const current = mapping[rateMode] || mapping.multiplier;
+        input.placeholder = current.placeholder;
+        hint.textContent = current.hint;
+    }
+
+    async function activateMode(mode) {
+        const target = document.querySelector(`.mode-option[data-mode="${mode}"]`);
+        if (!target) return;
+
+        document.querySelectorAll('.mode-option').forEach(opt => opt.classList.remove('selected'));
+        target.classList.add('selected');
+        selectedMode = mode;
+
+        const replayParams = document.getElementById('replay-params');
+        const re2pcapParams = document.getElementById('re2pcap-params');
+        const astfParams = document.getElementById('astf-params');
+        const stlParams = document.getElementById('stl-params');
+        const multiplierGroup = document.getElementById('multiplier-group');
+        const durationGroup = document.getElementById('duration-group');
+        const configGroup = document.getElementById('config-group');
+        const configSelect = document.getElementById('config-file');
+        const defaultDuration = document.getElementById('duration');
+        const replayDuration = document.getElementById('duration-replay');
+        const re2pcapDuration = document.getElementById('duration-re2pcap');
+
+        if (mode === 'replay') {
+            renderConfigMeta(null);
+            durationGroup.style.display = 'none';
+            configGroup.style.display = 'none';
+            configSelect.removeAttribute('required');
+            defaultDuration.removeAttribute('required');
+            replayDuration.setAttribute('required', '');
+            re2pcapDuration.removeAttribute('required');
+            setElementEnabled('duration', false);
+            setElementEnabled('duration-replay', true);
+            setElementEnabled('duration-re2pcap', false);
+            setElementEnabled('config-file', false);
+            replayParams.style.display = 'block';
+            re2pcapParams.style.display = 'none';
+            astfParams.style.display = 'none';
+            stlParams.style.display = 'none';
+            multiplierGroup.style.display = 'none';
+
+            document.getElementById('av-num').setAttribute('required', '');
+            document.getElementById('ips-num').setAttribute('required', '');
+            document.getElementById('cps').setAttribute('required', '');
+            document.getElementById('server-ip-start').setAttribute('required', '');
+            document.getElementById('server-ip-end').setAttribute('required', '');
+            document.getElementById('client-ip-start').setAttribute('required', '');
+            document.getElementById('client-ip-end').setAttribute('required', '');
+            document.getElementById('re2pcap-url').removeAttribute('required');
+            document.getElementById('re2pcap-cps').removeAttribute('required');
+            document.getElementById('re2pcap-server-ip-start').removeAttribute('required');
+            document.getElementById('re2pcap-server-ip-end').removeAttribute('required');
+            document.getElementById('re2pcap-client-ip-start').removeAttribute('required');
+            document.getElementById('re2pcap-client-ip-end').removeAttribute('required');
+
+            const pcapNum = await getPcapNum();
+            const avInput = document.getElementById('av-num');
+            const ipsInput = document.getElementById('ips-num');
+            avInput.max = pcapNum.av;
+            ipsInput.max = pcapNum.ips;
+            avInput.placeholder = `最大: ${pcapNum.av}`;
+            ipsInput.placeholder = `最大: ${pcapNum.ips}`;
+        } else if (mode === 're2pcap') {
+            renderConfigMeta(null);
+            durationGroup.style.display = 'none';
+            configGroup.style.display = 'none';
+            configSelect.removeAttribute('required');
+            defaultDuration.removeAttribute('required');
+            replayDuration.removeAttribute('required');
+            re2pcapDuration.setAttribute('required', '');
+            setElementEnabled('duration', false);
+            setElementEnabled('duration-replay', false);
+            setElementEnabled('duration-re2pcap', true);
+            setElementEnabled('config-file', false);
+            replayParams.style.display = 'none';
+            re2pcapParams.style.display = 'block';
+            astfParams.style.display = 'none';
+            stlParams.style.display = 'none';
+            multiplierGroup.style.display = 'none';
+
+            document.getElementById('av-num').removeAttribute('required');
+            document.getElementById('ips-num').removeAttribute('required');
+            document.getElementById('cps').removeAttribute('required');
+            document.getElementById('server-ip-start').removeAttribute('required');
+            document.getElementById('server-ip-end').removeAttribute('required');
+            document.getElementById('client-ip-start').removeAttribute('required');
+            document.getElementById('client-ip-end').removeAttribute('required');
+            document.getElementById('re2pcap-url').setAttribute('required', '');
+            document.getElementById('re2pcap-cps').setAttribute('required', '');
+            document.getElementById('re2pcap-server-ip-start').setAttribute('required', '');
+            document.getElementById('re2pcap-server-ip-end').setAttribute('required', '');
+            document.getElementById('re2pcap-client-ip-start').setAttribute('required', '');
+            document.getElementById('re2pcap-client-ip-end').setAttribute('required', '');
+            updateConfigFileHint('RE2PCAP 模式会先下载压缩包到当前用户目录，再解压并按 ASTF 方式启动。');
+        } else {
+            durationGroup.style.display = 'block';
+            configGroup.style.display = 'block';
+            configSelect.setAttribute('required', '');
+            defaultDuration.setAttribute('required', '');
+            replayDuration.removeAttribute('required');
+            re2pcapDuration.removeAttribute('required');
+            setElementEnabled('duration', true);
+            setElementEnabled('duration-replay', false);
+            setElementEnabled('duration-re2pcap', false);
+            setElementEnabled('config-file', true);
+            replayParams.style.display = 'none';
+            re2pcapParams.style.display = 'none';
+            astfParams.style.display = mode === 'astf' ? 'block' : 'none';
+            stlParams.style.display = mode === 'stl' ? 'block' : 'none';
+            multiplierGroup.style.display = mode === 'astf' ? 'block' : 'none';
+
+            document.getElementById('av-num').removeAttribute('required');
+            document.getElementById('ips-num').removeAttribute('required');
+            document.getElementById('cps').removeAttribute('required');
+            document.getElementById('server-ip-start').removeAttribute('required');
+            document.getElementById('server-ip-end').removeAttribute('required');
+            document.getElementById('client-ip-start').removeAttribute('required');
+            document.getElementById('client-ip-end').removeAttribute('required');
+            document.getElementById('re2pcap-url').removeAttribute('required');
+            document.getElementById('re2pcap-cps').removeAttribute('required');
+            document.getElementById('re2pcap-server-ip-start').removeAttribute('required');
+            document.getElementById('re2pcap-server-ip-end').removeAttribute('required');
+            document.getElementById('re2pcap-client-ip-start').removeAttribute('required');
+            document.getElementById('re2pcap-client-ip-end').removeAttribute('required');
+            if (mode === 'stl') {
+                updateStlRateHint();
+            }
+        }
+
+        if (mode !== 'replay' && mode !== 're2pcap') {
+            await loadConfigFiles(mode);
+        }
+    }
+
+    document.querySelectorAll('.mode-option').forEach(option => {
+        option.addEventListener('click', function() {
+            activateMode(this.dataset.mode);
+        });
+    });
+
+    function setElementEnabled(id, enabled) {
+        const element = document.getElementById(id);
+        if (!element) return;
+        element.disabled = !enabled;
+    }
+
+    function getStartupStagePercent(stage, progress = {}) {
+        const stageMap = {
+            validating: 8,
+            preparing: 15,
+            downloading: 35,
+            extracting: 62,
+            scanning: 76,
+            building_profile: 86,
+            building_command: 92,
+            starting_process: 97,
+            completed: 100,
+            failed: 100,
+        };
+        let percent = stageMap[stage] || 6;
+        if (stage === 'downloading' && progress.percent !== undefined && progress.percent !== null) {
+            percent = Math.max(percent, Math.min(60, 15 + Number(progress.percent || 0) * 0.45));
+        }
+        return Math.max(0, Math.min(100, percent));
+    }
+
+    function clearStartProgressHideTimer() {
+        if (startProgressHideTimer) {
+            clearTimeout(startProgressHideTimer);
+            startProgressHideTimer = null;
+        }
+    }
+
+    function scheduleStartProgressHide() {
+        clearStartProgressHideTimer();
+        startProgressHideTimer = setTimeout(() => {
+            renderStartProgress(null);
+        }, 3000);
+    }
+
+    function renderStartProgress(progress) {
+        const panel = document.getElementById('startup-progress');
+        const fill = document.getElementById('startup-progress-fill');
+        const percent = document.getElementById('startup-progress-percent');
+        const message = document.getElementById('startup-progress-message');
+        if (!progress || !progress.message) {
+            clearStartProgressHideTimer();
+            panel.classList.remove('active');
+            fill.style.width = '0%';
+            percent.textContent = '0%';
+            message.textContent = '等待启动任务...';
+            return;
+        }
+        clearStartProgressHideTimer();
+        const value = getStartupStagePercent(progress.stage, progress);
+        panel.classList.add('active');
+        fill.style.width = `${value}%`;
+        percent.textContent = `${Math.round(value)}%`;
+        message.textContent = progress.message;
+        if (progress.stage === 'completed') {
+            fill.style.width = '100%';
+            percent.textContent = '100%';
+            scheduleStartProgressHide();
+        } else if (progress.stage === 'failed') {
+            scheduleStartProgressHide();
+        }
+    }
+
+    function resetStartProgress() {
+        clearStartProgressHideTimer();
+        renderStartProgress(null);
+    }
+
+    function stopStartProgressPolling() {
+        if (startProgressTimer) {
+            clearInterval(startProgressTimer);
+            startProgressTimer = null;
+        }
+    }
+
+    async function fetchStartProgress() {
+        try {
+            const response = await fetch('/trex/start-progress');
+            const data = await response.json();
+            if (!data.success || !data.progress || !data.progress.message) {
+                return;
+            }
+            renderStartProgress(data.progress);
+            if (data.progress.stage === 'completed' || data.progress.stage === 'failed') {
+                stopStartProgressPolling();
+            }
+        } catch (error) {
+        }
+    }
+
+    function startStartProgressPolling() {
+        stopStartProgressPolling();
+        resetStartProgress();
+        fetchStartProgress();
+        startProgressTimer = setInterval(fetchStartProgress, 700);
+    }
+
+    async function loadConfigFiles(mode) {
+        const select = document.getElementById('config-file');
+        select.innerHTML = '<option value="">加载中...</option>';
+        astfFileCatalog = [];
+        stlFileCatalog = [];
+        renderConfigMeta(null);
+        try {
+            const response = await fetch(`/trex/config-files/${mode}`);
+            const data = await response.json();
+            if (data.success) {
+                select.innerHTML = '<option value="">请选择配置文件</option>';
+                if (mode === 'astf') {
+                    astfFileCatalog = Array.isArray(data.files) ? data.files : [];
+                    const builtinGroup = document.createElement('optgroup');
+                    builtinGroup.label = '内置配置';
+                    const customizeGroup = document.createElement('optgroup');
+                    customizeGroup.label = '自定义配置';
+
+                    astfFileCatalog.forEach(file => {
+                        const option = document.createElement('option');
+                        option.value = file.value;
+                        option.textContent = file.filename;
+                        option.dataset.scope = file.scope;
+                        option.dataset.label = file.label;
+                        if (file.scope === 'customize') {
+                            customizeGroup.appendChild(option);
+                        } else {
+                            builtinGroup.appendChild(option);
+                        }
+                    });
+
+                    if (builtinGroup.children.length) select.appendChild(builtinGroup);
+                    if (customizeGroup.children.length) select.appendChild(customizeGroup);
+                    updateConfigFileHint('ASTF 模式支持同时选择内置模板与 customize 自定义模板。');
+                } else {
+                    if (mode === 'stl') {
+                        stlFileCatalog = Array.isArray(data.files) ? data.files : [];
+                        const order = ['基础验证', '混合流量', '突发流量', '观测/统计', '报文回放', '基准压测', '攻击/压测', '通用配置'];
+                        const groups = new Map();
+                        order.forEach(name => groups.set(name, []));
+                        stlFileCatalog.forEach(file => {
+                            const key = groups.has(file.category) ? file.category : '通用配置';
+                            groups.get(key).push(file);
+                        });
+                        groups.forEach((files, groupName) => {
+                            if (!files.length) return;
+                            const group = document.createElement('optgroup');
+                            group.label = groupName;
+                            files.forEach(file => {
+                                const option = document.createElement('option');
+                                option.value = file.value;
+                                option.textContent = file.filename;
+                                option.dataset.category = file.category || '';
+                                option.dataset.trafficModel = file.traffic_model || '';
+                                group.appendChild(option);
+                            });
+                            select.appendChild(group);
+                        });
+                        updateConfigFileHint('STL 配置已按类型分组，建议先看下方说明再起流。');
+                    } else {
+                        data.files.forEach(file => {
+                            const option = document.createElement('option');
+                            option.value = file;
+                            option.textContent = file;
+                            select.appendChild(option);
+                        });
+                        updateConfigFileHint('请选择要运行的配置文件。');
+                    }
+                }
+            } else {
+                select.innerHTML = '<option value="">加载失败</option>';
+                showMessage('error', data.error || '加载配置文件失败');
+            }
+        } catch (error) {
+            select.innerHTML = '<option value="">加载失败</option>';
+            showMessage('error', '网络错误: ' + error.message);
+        }
+    }
+
+    document.getElementById('config-file').addEventListener('change', function() {
+        if (selectedMode === 'astf') {
+            handleAstfConfigSelection();
+        } else if (selectedMode === 'stl') {
+            handleStlConfigSelection();
+        }
+    });
+
+    document.getElementById('stl-rate-mode').addEventListener('change', updateStlRateHint);
+
+    document.getElementById('trex-form').addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        if (!selectedMode) {
+            showMessage('error', '请选择运行模式');
+            return;
+        }
+
+        const formData = {
+            mode: selectedMode,
+            duration: selectedMode === 'replay'
+                ? parseInt(document.getElementById('duration-replay').value)
+                : selectedMode === 're2pcap'
+                    ? parseInt(document.getElementById('duration-re2pcap').value)
+                    : parseInt(document.getElementById('duration').value)
+        };
+
+        if (selectedMode !== 'replay' && selectedMode !== 're2pcap') {
+            formData.config_file = document.getElementById('config-file').value;
+        }
+
+        if (selectedMode === 'replay') {
+            const av = document.getElementById('av-num').value.trim();
+            const ips = document.getElementById('ips-num').value.trim();
+            const cps = document.getElementById('cps').value.trim();
+            const serverStart = document.getElementById('server-ip-start').value.trim();
+            const serverEnd = document.getElementById('server-ip-end').value.trim();
+            const clientStart = document.getElementById('client-ip-start').value.trim();
+            const clientEnd = document.getElementById('client-ip-end').value.trim();
+
+            formData.av_num = av;
+            formData.ips_num = ips;
+            formData.cps = cps;
+            formData.server_ip = `${serverStart} ${serverEnd}`;
+            formData.client_ip = `${clientStart} ${clientEnd}`;
+            console.log("最终提交数据：", formData);
+        } else if (selectedMode === 're2pcap') {
+            const downloadUrl = document.getElementById('re2pcap-url').value.trim();
+            const cps = document.getElementById('re2pcap-cps').value.trim();
+            const serverStart = document.getElementById('re2pcap-server-ip-start').value.trim();
+            const serverEnd = document.getElementById('re2pcap-server-ip-end').value.trim();
+            const clientStart = document.getElementById('re2pcap-client-ip-start').value.trim();
+            const clientEnd = document.getElementById('re2pcap-client-ip-end').value.trim();
+
+            formData.download_url = downloadUrl;
+            formData.cps = cps;
+            formData.server_ip = `${serverStart} ${serverEnd}`;
+            formData.client_ip = `${clientStart} ${clientEnd}`;
+        } else {
+            if (selectedMode === 'astf') {
+                formData.multiplier = parseFloat(document.getElementById('multiplier').value) || null;
+                formData.astf_cps = document.getElementById('astf-cps').value.trim() || null;
+                formData.ip_offset = document.getElementById('astf-ip-offset').value.trim() || null;
+                formData.client_start_ip = document.getElementById('astf-client-ip-start').value.trim() || null;
+                formData.client_end_ip = document.getElementById('astf-client-ip-end').value.trim() || null;
+                formData.server_start_ip = document.getElementById('astf-server-ip-start').value.trim() || null;
+                formData.server_end_ip = document.getElementById('astf-server-ip-end').value.trim() || null;
+            } else if (selectedMode === 'stl') {
+                formData.stl_rate_mode = document.getElementById('stl-rate-mode').value;
+                formData.stl_rate_value = document.getElementById('stl-rate-value').value.trim() || null;
+            }
+        }
+
+        if (selectedMode !== 'replay' && selectedMode !== 're2pcap' && !formData.config_file) {
+            showMessage('error', '请选择配置文件');
+            return;
+        }
+
+        const startBtn = document.getElementById('start-btn');
+        const loading = startBtn.querySelector('.loading');
+        startBtn.disabled = true;
+        loading.style.display = 'inline-block';
+        showMessage('info', '正在提交启动任务...');
+        renderStartProgress({ stage: 'validating', message: '正在提交启动任务...' });
+        startStartProgressPolling();
+
+        try {
+            const response = await fetch('/trex/start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formData)
+            });
+            const result = await response.json();
+            if (result.success) {
+                renderStartProgress({ stage: 'completed', message: result.message || '任务启动成功！' });
+                showMessage('success', '任务启动成功！');
+                document.getElementById('trex-form').reset();
+                await activateMode(selectedMode);
+                refreshStatus();
+            } else {
+                renderStartProgress({ stage: 'failed', message: result.error || '启动失败' });
+                showMessage('error', result.error || '启动失败');
+            }
+        } catch (error) {
+            renderStartProgress({ stage: 'failed', message: '网络错误: ' + error.message });
+            showMessage('error', '网络错误: ' + error.message);
+        } finally {
+            stopStartProgressPolling();
+            startBtn.disabled = false;
+            loading.style.display = 'none';
+        }
+    });
+
+    function showMessage(type, message) {
+        const messageArea = document.getElementById('message-area');
+        messageArea.innerHTML = `<div class="message ${type}">${message}</div>`;
+        setTimeout(() => { messageArea.innerHTML = ''; }, 8000);
+    }
+
+    async function refreshStatus() {
+        try {
+            const response = await fetch('/trex/status');
+            const data = await response.json();
+            const statusDiv = document.getElementById('task-status');
+            if (data.success && data.task) {
+                currentTask = data.task;
+                if (currentTaskId !== data.task.id) {
+                    currentTaskId = data.task.id;
+                    liveStatsHistory = [];
+                }
+                updateLiveStatsHistory(data.live_stats);
+                renderTaskStatus(data.task, data.live_stats, data.live_stats_error);
+                if (data.task.status === 'running') {
+                    startStatusTimer();
+                } else {
+                    stopStatusTimer();
+                }
+            } else {
+                currentTask = null;
+                currentTaskId = null;
+                currentLiveStats = null;
+                currentLiveStatsError = null;
+                liveStatsHistory = [];
+                updateDetailModal();
+                statusDiv.innerHTML = '<div class="no-task">— 当前没有运行中的任务 —</div>';
+                stopStatusTimer();
+            }
+        } catch (error) {
+            document.getElementById('task-status').innerHTML =
+                `<div class="message error">获取状态失败: ${error.message}</div>`;
+        }
+    }
+
+    function updateLiveStatsHistory(liveStats) {
+        if (!liveStats) return;
+        liveStatsHistory.push({
+            timestamp: liveStats.updated_at || new Date().toISOString(),
+            txBps: Number(liveStats.tx_bps || 0),
+            rxBps: Number(liveStats.rx_bps || 0),
+            txPps: Number(liveStats.tx_pps || 0),
+            rxPps: Number(liveStats.rx_pps || 0)
+        });
+        if (liveStatsHistory.length > LIVE_HISTORY_LIMIT) {
+            liveStatsHistory = liveStatsHistory.slice(-LIVE_HISTORY_LIMIT);
+        }
+    }
+
+    function renderTaskStatus(task, liveStats, liveStatsError) {
+        currentLiveStats = liveStats;
+        currentLiveStatsError = liveStatsError;
+        updateDetailModal();
+
+        const now = new Date();
+        const startTime = new Date(task.start_time);
+        const elapsed = Math.floor((now - startTime) / 1000);
+        const total = task.duration;
+        const remaining = Math.max(0, total - elapsed);
+        const progress = Math.min(100, (elapsed / Math.max(total, 1)) * 100);
+
+        const statusClass = task.status === 'running' ? 'status-running' :
+                          task.status === 'completed' ? 'status-completed' : 'status-stopped';
+        const badgeClass = task.status === 'running' ? 'badge-running' :
+                          task.status === 'completed' ? 'badge-completed' : 'badge-stopped';
+        const statusText = task.status === 'running' ? '运行中' :
+                          task.status === 'completed' ? '已完成' : '已停止';
+
+        const html = `
+            <div class="status-card ${statusClass}">
+                <div class="status-header">
+                    <div class="status-title">${task.mode.toUpperCase()} 任务</div>
+                    <div class="status-badge ${badgeClass}">${statusText}</div>
+                </div>
+                <div class="status-info">
+                    <div><strong>配置文件:</strong> ${task.config_file}</div>
+                    <div><strong>运行时间:</strong> ${task.duration} 秒</div>
+                    ${task.multiplier ? `<div><strong>倍率:</strong> ${task.multiplier}</div>` : ''}
+                    <div><strong>开始时间:</strong> ${formatTime(startTime)}</div>
+                    ${task.status === 'running' ? `
+                        <div><strong>剩余时间:</strong> ${remaining} 秒</div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${progress}%"></div>
+                        </div>
+                    ` : ''}
+                </div>
+                ${task.status === 'running' ? `
+                    <button class="btn" onclick="showDetailModal()">详情</button>
+                    <button class="btn btn-danger" onclick="stopTask()">停止任务</button>
+                ` : ''}
+            </div>
+        `;
+        document.getElementById('task-status').innerHTML = html;
+    }
+
+    function parseRunParams(runParams) {
+        if (!runParams) return {};
+        if (typeof runParams === 'string') {
+            try {
+                return JSON.parse(runParams);
+            } catch (error) {
+                return { raw: runParams };
+            }
+        }
+        return runParams;
+    }
+
+    function renderRunParamsSection(task) {
+        const params = parseRunParams(task.run_params);
+        const sharedLines = [
+            ['配置文件', params.config_file || task.config_file],
+            ['运行时长', `${params.duration || task.duration} 秒`],
+        ];
+        if ((params.multiplier || task.multiplier) && task.mode !== 'stl') {
+            sharedLines.push(['倍率', params.multiplier || task.multiplier]);
+        }
+
+        const modeLines = [];
+        if (task.mode === 'astf') {
+            if (params.astf_cps) modeLines.push(['每秒会话数', params.astf_cps]);
+            if (params.ip_offset) modeLines.push(['IP 偏移', params.ip_offset]);
+            if (params.client_start_ip || params.client_end_ip) {
+                modeLines.push(['客户端 IP 范围', `${params.client_start_ip || '-'} ~ ${params.client_end_ip || '-'}`]);
+            }
+            if (params.server_start_ip || params.server_end_ip) {
+                modeLines.push(['服务端 IP 范围', `${params.server_start_ip || '-'} ~ ${params.server_end_ip || '-'}`]);
+            }
+        }
+        if (task.mode === 'stl') {
+            if (params.stl_rate_mode) modeLines.push(['速率类型', params.stl_rate_mode]);
+            if (params.stl_rate_value) modeLines.push(['速率值', params.stl_rate_value]);
+            if (!params.stl_rate_mode && (params.multiplier || task.multiplier)) {
+                modeLines.push(['倍率', params.multiplier || task.multiplier]);
+            }
+        }
+        if (task.mode === 'replay') {
+            if (params.av_num) modeLines.push(['AV', params.av_num]);
+            if (params.ips_num) modeLines.push(['IPS', params.ips_num]);
+            if (params.cps) modeLines.push(['每秒会话数', params.cps]);
+            if (params.server_ip) modeLines.push(['服务端 IP 范围', params.server_ip]);
+            if (params.client_ip) modeLines.push(['客户端 IP 范围', params.client_ip]);
+        }
+        if (task.mode === 're2pcap') {
+            if (params.download_url) modeLines.push(['下载链接', params.download_url]);
+            if (params.pcap_count) modeLines.push(['PCAP 文件数', params.pcap_count]);
+            if (params.cps) modeLines.push(['每秒会话数', params.cps]);
+            if (params.server_ip) modeLines.push(['服务端 IP 范围', params.server_ip]);
+            if (params.client_ip) modeLines.push(['客户端 IP 范围', params.client_ip]);
+        }
+        if (params.raw) {
+            modeLines.push(['原始参数', params.raw]);
+        }
+
+        const renderCard = (title, lines) => {
+            if (!lines.length) return '';
+            return `
+                <div class="port-card">
+                    <div class="port-title">${title}</div>
+                    ${lines.map(([label, value]) => `
+                        <div class="port-line"><span>${label}</span><strong>${value}</strong></div>
+                    `).join('')}
+                </div>
+            `;
+        };
+
+        return `
+            <div class="ports-panel">
+                <div class="ports-head">
+                    <div class="ports-title">本次运行参数</div>
+                    <div class="chart-meta">${task.mode.toUpperCase()} 参数快照</div>
+                </div>
+                <div class="ports-grid">
+                    ${renderCard('基础参数', sharedLines)}
+                    ${renderCard('模式参数', modeLines)}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderLiveStatsSection(task, liveStats, liveStatsError) {
+        const runParamsSection = renderRunParamsSection(task);
+        if (!liveStats) {
+            const fallbackMessage = liveStatsError
+                ? `实时统计暂不可用：${liveStatsError}`
+                : 'TRex 已启动，等待实时统计数据返回...';
+            return `<div class="detail-grid">${runParamsSection}<div class="telemetry-note">${fallbackMessage}</div></div>`;
+        }
+
+        return `
+            <div class="detail-grid">
+                ${runParamsSection}
+                <div class="metrics-grid">
+                    ${renderMetricTile('当前发送', formatRate(liveStats.tx_bps), `L1 ${formatRate(liveStats.tx_bps_l1)}`)}
+                    ${renderMetricTile('当前接收', formatRate(liveStats.rx_bps), `丢弃 ${formatRate(liveStats.drop_rate_bps)}`)}
+                    ${renderMetricTile('当前 PPS', formatCount(liveStats.tx_pps) + ' pps', `Tx CPS ${formatCount(liveStats.tx_cps)} cps`)}
+                    ${renderMetricTile('CPU 占用', formatPercent(liveStats.cpu_util), `Rx CPU ${formatPercent(liveStats.rx_cpu_util)}`)}
+                    ${renderMetricTile('活跃流', formatCount(liveStats.active_flows), `Open ${formatCount(liveStats.open_flows)}`)}
+                    ${renderMetricTile('累计包数', `${formatCount(liveStats.opackets)} / ${formatCount(liveStats.ipackets)}`, 'Tx / Rx')}
+                    ${renderMetricTile('累计收发', `${formatBytes(liveStats.obytes)} / ${formatBytes(liveStats.ibytes)}`, `Queue Full ${formatCount(liveStats.queue_full)}`)}
+                </div>
+                ${renderThroughputChart(liveStats)}
+                ${renderPortsPanel(liveStats.ports || [])}
+                ${liveStatsError ? `<div class="telemetry-note">实时统计附加信息：${liveStatsError}</div>` : ''}
+            </div>
+        `;
+    }
+
+    function renderMetricTile(label, value, subText = '') {
+        return `
+            <div class="metric-tile">
+                <div class="metric-label">${label}</div>
+                <div class="metric-value">${value}</div>
+                ${subText ? `<div class="metric-sub">${subText}</div>` : ''}
+            </div>
+        `;
+    }
+
+    function renderThroughputChart(liveStats) {
+        if (liveStatsHistory.length < 2) {
+            return `
+                <div class="chart-panel">
+                    <div class="chart-head">
+                        <div class="chart-title">实时吞吐趋势</div>
+                        <div class="chart-meta">最新样本 ${formatTime(new Date(liveStats.updated_at))}</div>
+                    </div>
+                    <div class="chart-placeholder">正在积累历史点位，稍后将显示 Tx / Rx 变化曲线</div>
+                </div>
+            `;
+        }
+
+        const width = 860;
+        const height = 260;
+        const padding = 20;
+        const maxValue = Math.max(...liveStatsHistory.flatMap(item => [item.txBps, item.rxBps]), 1);
+        const txPath = buildLinePath(liveStatsHistory.map(item => item.txBps), maxValue, width, height, padding);
+        const rxPath = buildLinePath(liveStatsHistory.map(item => item.rxBps), maxValue, width, height, padding);
+        const scaleLabels = [maxValue, maxValue * 0.75, maxValue * 0.5, maxValue * 0.25, 0].map(value => formatRate(value));
+        const gridLines = [0, 0.25, 0.5, 0.75, 1].map(ratio => {
+            const y = padding + (height - padding * 2) * ratio;
+            return `<line x1="${padding}" y1="${y}" x2="${width - padding}" y2="${y}" stroke="rgba(148,163,184,0.12)" stroke-width="1" />`;
+        }).join('');
+
+        return `
+            <div class="chart-panel">
+                <div class="chart-head">
+                    <div class="chart-title">实时吞吐趋势</div>
+                    <div class="chart-meta">最新样本 ${formatTime(new Date(liveStats.updated_at))}</div>
+                </div>
+                <div class="chart-shell">
+                    <div class="chart-y-axis">
+                        ${scaleLabels.map(label => `<span>${label}</span>`).join('')}
+                    </div>
+                    <svg class="chart-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
+                        ${gridLines}
+                        <path d="${txPath}" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+                        <path d="${rxPath}" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
+                </div>
+                <div class="chart-legend">
+                    <span class="legend-item"><span class="legend-swatch tx"></span>Tx ${formatRate(liveStats.tx_bps)}</span>
+                    <span class="legend-item"><span class="legend-swatch rx"></span>Rx ${formatRate(liveStats.rx_bps)}</span>
+                    <span class="legend-item">峰值 ${formatRate(maxValue)}</span>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderPortsPanel(ports) {
+        if (!ports.length) {
+            return `
+                <div class="ports-panel">
+                    <div class="ports-head">
+                        <div class="ports-title">端口明细</div>
+                    </div>
+                    <div class="chart-placeholder" style="min-height: 120px;">当前运行模式未输出端口级实时统计，弹窗内先展示全局流量指标</div>
+                </div>
+            `;
+        }
+
+        return `
+            <div class="ports-panel">
+                <div class="ports-head">
+                    <div class="ports-title">端口明细</div>
+                    <div class="chart-meta">共 ${ports.length} 个端口</div>
+                </div>
+                <div class="ports-grid">
+                    ${ports.map(port => `
+                        <div class="port-card">
+                            <div class="port-title">PORT ${port.port_id}</div>
+                            <div class="port-line"><span>发送速率</span><strong>${formatRate(port.tx_bps)}</strong></div>
+                            <div class="port-line"><span>接收速率</span><strong>${formatRate(port.rx_bps)}</strong></div>
+                            <div class="port-line"><span>发送 PPS</span><strong>${formatCount(port.tx_pps)}</strong></div>
+                            <div class="port-line"><span>接收 PPS</span><strong>${formatCount(port.rx_pps)}</strong></div>
+                            <div class="port-line"><span>发送包数</span><strong>${formatCount(port.opackets)}</strong></div>
+                            <div class="port-line"><span>接收包数</span><strong>${formatCount(port.ipackets)}</strong></div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    function buildLinePath(values, maxValue, width, height, padding) {
+        const usableWidth = width - padding * 2;
+        const usableHeight = height - padding * 2;
+        return values.map((value, index) => {
+            const x = padding + (usableWidth * index) / Math.max(values.length - 1, 1);
+            const y = height - padding - (Math.max(value, 0) / maxValue) * usableHeight;
+            return `${index === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`;
+        }).join(' ');
+    }
+
+    function formatRate(value) {
+        return formatUnit(value, ['bps', 'Kbps', 'Mbps', 'Gbps', 'Tbps'], 1000);
+    }
+
+    function formatCount(value) {
+        return formatUnit(value, ['', 'K', 'M', 'G', 'T'], 1000);
+    }
+
+    function formatBytes(value) {
+        return formatUnit(value, ['B', 'KB', 'MB', 'GB', 'TB'], 1024);
+    }
+
+    function formatPercent(value) {
+        return `${Number(value || 0).toFixed(2)}%`;
+    }
+
+    function formatUnit(value, units, base) {
+        let num = Number(value || 0);
+        let unitIndex = 0;
+        while (num >= base && unitIndex < units.length - 1) {
+            num /= base;
+            unitIndex += 1;
+        }
+        const digits = num >= 100 ? 0 : num >= 10 ? 1 : 2;
+        const unit = units[unitIndex];
+        return `${num.toFixed(digits)}${unit ? ' ' + unit : ''}`.trim();
+    }
+
+    function updateDetailModal() {
+        const detailMeta = document.getElementById('detail-meta');
+        const detailContent = document.getElementById('detail-content');
+
+        if (!currentTask) {
+            detailMeta.textContent = '等待任务数据';
+            detailContent.innerHTML = '<div class="chart-placeholder">启动任务后，这里会显示实时指标、趋势图和端口说明</div>';
+            return;
+        }
+
+        detailMeta.textContent = `${currentTask.mode.toUpperCase()} · ${currentTask.config_file} · ${currentTask.status === 'running' ? '运行中' : '已结束'}`;
+        detailContent.innerHTML = renderLiveStatsSection(currentTask, currentLiveStats, currentLiveStatsError);
+    }
+
+    function showDetailModal() {
+        updateDetailModal();
+        document.getElementById('detail-modal').classList.add('active');
+    }
+
+    function hideDetailModal() {
+        document.getElementById('detail-modal').classList.remove('active');
+    }
+
+    async function stopTask() {
+        if (!currentTask) return;
+        showConfirmModal('确定要停止当前任务吗？', async () => {
+            try {
+                const response = await fetch('/trex/stop', { method: 'POST' });
+                const result = await response.json();
+                if (result.success) {
+                    showMessage('success', '任务已停止');
+                    refreshStatus();
+                } else {
+                    showMessage('error', result.error || '停止失败');
+                }
+            } catch (error) {
+                showMessage('error', '网络错误: ' + error.message);
+            }
+        });
+    }
+
+    function showConfirmModal(message, onConfirm) {
+        document.getElementById('modal-message').textContent = message;
+        document.getElementById('modal-confirm-btn').onclick = () => {
+            hideConfirmModal();
+            onConfirm();
+        };
+        document.getElementById('confirm-modal').classList.add('active');
+    }
+
+    function hideConfirmModal() {
+        document.getElementById('confirm-modal').classList.remove('active');
+    }
+
+    document.getElementById('confirm-modal').addEventListener('click', function(e) {
+        if (e.target === this) hideConfirmModal();
+    });
+
+    document.getElementById('detail-modal').addEventListener('click', function(e) {
+        if (e.target === this) hideDetailModal();
+    });
+
+    function startStatusTimer() {
+        stopStatusTimer();
+        statusTimer = setInterval(refreshStatus, 2000);
+    }
+
+    function stopStatusTimer() {
+        if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
+    }
+
+    function formatTime(date) {
+        return date.toLocaleString('zh-CN');
+    }
+
+    document.addEventListener('input', function(e) {
+        if (e.target.id === 'duration-replay') {
+            document.getElementById('duration').value = e.target.value;
+        }
+    });
+
+    async function getPcapNum() {
+        try {
+            const response = await fetch('/pcap_num', { method: 'POST' });
+            const data = await response.json();
+            if (data.success) return { av: data.AV, ips: data.IPS };
+            return { av: 20, ips: 200 };
+        } catch (error) {
+            return { av: 20, ips: 200 };
+        }
+    }
+
+    async function checkTrexConfig() {
+        try {
+            const response = await fetch('/trex/config-check');
+            const data = await response.json();
+            if (!data.success || !data.config_exists) {
+                showMessage('info', '提示：TRex 配置文件不存在，请先通过 <a href="/network_ports" style="color:#7dd3fc;">网口配置</a> 页面生成 trex_cfg.yaml');
+            }
+        } catch (error) {
+            console.warn('检查配置文件失败:', error);
+        }
+    }
+
+    window.addEventListener('beforeunload', stopStatusTimer);
+
+    activateMode('astf');
+    refreshStatus();
+    checkTrexConfig();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# TRex L3 路由模式示例配置（10G 光口 0a:00.0 / 0a:00.1）
+- version: 2
+  port_limit: 2
+  c: 1
+  port_bandwidth_gb: 10
+  memory:
+    mbuf_2048: 204800
+  prefix: work_10g_1
+  interfaces: ['0a:00.0', '0a:00.1']
+  zmq_pub_port: 4510
+  zmq_rpc_port: 4511
+  port_info:
+    - ip: 192.168.10.2
+      default_gw: 192.168.10.1
+    - ip: 192.168.20.2
+      default_gw: 192.168.20.1

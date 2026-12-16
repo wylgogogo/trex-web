@@ -1,0 +1,15 @@
+[Unit]
+Description=TRex Web Service
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/trex_web
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/trex_web/venv/bin/python /trex_web/app.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

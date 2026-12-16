@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册 · TREX WEB</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.min.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --glass-bg: rgba(10, 18, 35, 0.55);
+            --glass-border: rgba(96, 165, 250, 0.18);
+            --glass-shadow: 0 8px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(96, 165, 250, 0.1);
+            --accent: #38bdf8;
+            --accent-glow: 0 0 20px rgba(56, 189, 248, 0.35);
+            --text-primary: #e2e8f0;
+            --text-muted: #64748b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: #020814;
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        #bg-video {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            object-fit: cover;
+            z-index: 0;
+        }
+
+        .scanlines {
+            position: fixed;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0, 0, 0, 0.06) 2px,
+                rgba(0, 0, 0, 0.06) 4px
+            );
+        }
+
+        .page-center {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 440px;
+            padding: 24px;
+            animation: fadeUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(28px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .glass-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            box-shadow: var(--glass-shadow);
+            backdrop-filter: blur(24px) saturate(160%);
+            -webkit-backdrop-filter: blur(24px) saturate(160%);
+            padding: 44px 40px 36px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent 0%, var(--accent) 40%, rgba(56,189,248,0.4) 70%, transparent 100%);
+        }
+
+        .glass-card::after {
+            content: '';
+            position: absolute;
+            bottom: -60px; right: -60px;
+            width: 180px; height: 180px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(56,189,248,0.07) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        .brand-icon {
+            width: 48px; height: 48px;
+            margin: 0 auto 16px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .brand-icon svg {
+            width: 100%; height: 100%;
+            filter: drop-shadow(0 0 8px rgba(56,189,248,0.6));
+        }
+
+        .brand-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1.75rem;
+            letter-spacing: 0.18em;
+            color: #f1f5f9;
+            text-align: center;
+            text-shadow: 0 0 20px rgba(56,189,248,0.4);
+            margin-bottom: 6px;
+        }
+
+        .brand-sub {
+            font-size: 0.78rem;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            color: var(--accent);
+            text-align: center;
+            opacity: 0.8;
+            margin-bottom: 32px;
+        }
+
+        .divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(96,165,250,0.25), transparent);
+            margin-bottom: 28px;
+        }
+
+        .flash-msg {
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 0.85rem;
+            letter-spacing: 0.03em;
+            margin-bottom: 20px;
+            border: 1px solid;
+            text-align: center;
+        }
+        .flash-success { background: rgba(34,197,94,0.12); border-color: rgba(34,197,94,0.3); color: #86efac; }
+        .flash-error   { background: rgba(239,68,68,0.12);  border-color: rgba(239,68,68,0.3);  color: #fca5a5; }
+        .flash-info    { background: rgba(56,189,248,0.1);  border-color: rgba(56,189,248,0.25); color: #7dd3fc; }
+
+        .form-group { margin-bottom: 18px; }
+
+        .form-label {
+            display: block;
+            font-size: 0.72rem;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 11px 16px;
+            background: rgba(15, 25, 50, 0.6);
+            border: 1px solid rgba(96,165,250,0.18);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1rem;
+            font-weight: 500;
+            letter-spacing: 0.05em;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+        }
+
+        .form-input::placeholder { color: #334155; }
+
+        .form-input:focus {
+            border-color: rgba(56,189,248,0.55);
+            background: rgba(15, 28, 58, 0.7);
+            box-shadow: 0 0 0 3px rgba(56,189,248,0.1), var(--accent-glow);
+        }
+
+        .form-hint {
+            margin-top: 5px;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+        }
+
+        .btn-register {
+            width: 100%;
+            padding: 13px 20px;
+            margin-top: 8px;
+            background: linear-gradient(135deg, rgba(56,189,248,0.18) 0%, rgba(14,165,233,0.28) 100%);
+            border: 1px solid rgba(56,189,248,0.45);
+            border-radius: 8px;
+            color: #e0f2fe;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.95rem;
+            letter-spacing: 0.2em;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: background 0.25s, box-shadow 0.25s, transform 0.15s;
+        }
+
+        .btn-register::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(56,189,248,0.0) 0%, rgba(56,189,248,0.14) 100%);
+            opacity: 0;
+            transition: opacity 0.25s;
+        }
+
+        .btn-register:hover {
+            box-shadow: 0 0 24px rgba(56,189,248,0.35), 0 4px 16px rgba(0,0,0,0.4);
+            transform: translateY(-1px);
+        }
+        .btn-register:hover::before { opacity: 1; }
+        .btn-register:active { transform: translateY(0); }
+
+        .register-row {
+            margin-top: 22px;
+            text-align: center;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+        }
+
+        .register-row a {
+            color: var(--accent);
+            text-decoration: none;
+            opacity: 0.85;
+            transition: opacity 0.2s, text-shadow 0.2s;
+        }
+        .register-row a:hover {
+            opacity: 1;
+            text-shadow: 0 0 10px rgba(56,189,248,0.5);
+        }
+
+        .particles {
+            position: fixed;
+            inset: 0;
+            z-index: 3;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .particle {
+            position: absolute;
+            width: 2px; height: 2px;
+            border-radius: 50%;
+            background: rgba(56,189,248,0.5);
+            animation: float linear infinite;
+        }
+        @keyframes float {
+            0%   { transform: translateY(100vh) scale(0); opacity: 0; }
+            10%  { opacity: 1; }
+            90%  { opacity: 0.6; }
+            100% { transform: translateY(-10vh) scale(1.5); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <video id="bg-video" autoplay muted loop playsinline style="position:fixed;top:0;left:0;width:100vw;height:100vh;min-height:100vh;object-fit:cover;z-index:0;opacity:0.85;filter:brightness(0.6) saturate(0.8);">
+        <source src="{{ url_for('static', filename='video/' + video) }}" type="video/mp4">
+    </video>
+
+    <div class="scanlines"></div>
+    <div class="particles" id="particles"></div>
+
+    <div class="page-center">
+        <div class="glass-card">
+
+            <div class="brand-icon">
+                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="24,4 44,36 4,36" stroke="#38bdf8" stroke-width="2" fill="rgba(56,189,248,0.08)"/>
+                    <polygon points="24,12 38,34 10,34" stroke="rgba(56,189,248,0.4)" stroke-width="1" fill="none"/>
+                    <circle cx="24" cy="28" r="3" fill="#38bdf8" opacity="0.9"/>
+                </svg>
+            </div>
+            <h1 class="brand-title">TREX WEB</h1>
+            <p class="brand-sub">注册新的终端访问账户</p>
+
+            <div class="divider"></div>
+
+            <div>
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="flash-msg flash-{{ 'success' if category == 'success' else 'error' if category == 'error' else 'info' }}">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+            </div>
+
+            <form method="POST">
+                <div class="form-group">
+                    <label for="username" class="form-label">用户名</label>
+                    <input type="text" id="username" name="username" required
+                           pattern="[A-Za-z0-9_]{3,20}"
+                           placeholder="Enter username"
+                           class="form-input">
+                    <p class="form-hint">字母、数字和下划线，长度 3-20 位</p>
+                </div>
+
+                <div class="form-group">
+                    <label for="password" class="form-label">密码</label>
+                    <input type="password" id="password" name="password" required
+                           placeholder="••••••••"
+                           class="form-input">
+                    <p class="form-hint">密码长度至少 6 位</p>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirm_password" class="form-label">确认密码</label>
+                    <input type="password" id="confirm_password" name="confirm_password" required
+                           placeholder="••••••••"
+                           class="form-input">
+                </div>
+
+                <button type="submit" class="btn-register">REGISTER →</button>
+            </form>
+
+            <div class="register-row">
+                <a href="{{ url_for('login') }}">已有账户？返回登录</a>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const container = document.getElementById('particles');
+        for (let i = 0; i < 22; i++) {
+            const p = document.createElement('div');
+            p.className = 'particle';
+            p.style.left = Math.random() * 100 + 'vw';
+            p.style.width = p.style.height = (Math.random() * 2 + 1) + 'px';
+            p.style.opacity = Math.random() * 0.5 + 0.1;
+            p.style.animationDuration = (Math.random() * 18 + 12) + 's';
+            p.style.animationDelay = (Math.random() * 15) + 's';
+            container.appendChild(p);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TREX WEB</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='libs/xterm/xterm.css') }}">
+    <script src="{{ url_for('static', filename='libs/xterm/xterm.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='libs/xterm-addon-fit/xterm-addon-fit.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='libs/socket.io/socket.io.min.js') }}"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --accent: #38bdf8;
+            --accent-dim: rgba(56, 189, 248, 0.15);
+            --accent-glow: 0 0 20px rgba(56, 189, 248, 0.3);
+            --bg-base: #020814;
+            --bg-panel: rgba(10, 18, 35, 0.85);
+            --bg-terminal: #060d1a;
+            --border: rgba(96, 165, 250, 0.18);
+            --text-primary: #e2e8f0;
+            --text-muted: #64748b;
+            --text-accent: #7dd3fc;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body {
+            height: 100vh;
+            background: var(--bg-base);
+            font-family: 'Rajdhani', sans-serif;
+            color: var(--text-primary);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Subtle background mesh */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background:
+                radial-gradient(ellipse 70% 50% at 20% 20%, rgba(56,189,248,0.04) 0%, transparent 60%),
+                radial-gradient(ellipse 50% 40% at 80% 80%, rgba(14,165,233,0.05) 0%, transparent 60%);
+            pointer-events: none;
+        }
+
+        /* Scanlines */
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0,0,0,0.04) 2px,
+                rgba(0,0,0,0.04) 4px
+            );
+        }
+
+        #main-container {
+            position: relative;
+            z-index: 1;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 10px 14px 14px;
+            gap: 10px;
+            min-height: 0;
+        }
+
+        /* ── Header ── */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            backdrop-filter: blur(16px);
+            position: relative;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        /* top accent line */
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-brand svg {
+            width: 28px; height: 28px;
+            filter: drop-shadow(0 0 6px rgba(56,189,248,0.5));
+            flex-shrink: 0;
+        }
+
+        .header-brand-text {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1rem;
+            letter-spacing: 0.2em;
+            color: #f1f5f9;
+            text-shadow: 0 0 12px rgba(56,189,248,0.3);
+            line-height: 1;
+        }
+
+        .header-user {
+            font-size: 0.72rem;
+            letter-spacing: 0.15em;
+            color: var(--accent);
+            opacity: 0.8;
+            margin-top: 2px;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.78rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 5px 12px;
+            border-radius: 6px;
+            border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .nav-links a:hover {
+            color: var(--accent);
+            border-color: rgba(56,189,248,0.25);
+            background: rgba(56,189,248,0.06);
+        }
+
+        .nav-links a.nav-danger {
+            color: rgba(248, 113, 113, 0.7);
+        }
+        .nav-links a.nav-danger:hover {
+            color: #fca5a5;
+            border-color: rgba(248,113,113,0.25);
+            background: rgba(248,113,113,0.06);
+        }
+
+        .nav-divider {
+            width: 1px;
+            height: 16px;
+            background: var(--border);
+            margin: 0 4px;
+        }
+
+        /* ── Status bar ── */
+        .status-bar {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 16px;
+            backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            gap: 10px
+            flex-shrink: 0;
+        }
+
+        .status-dot {
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: 0 0 8px var(--accent);
+            animation: pulse 2s ease-in-out infinite;
+            flex-shrink: 0;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        #connection-status {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.78rem;
+            letter-spacing: 0.08em;
+            color: var(--text-accent);
+        }
+
+        /* ── Terminal area ── */
+        #terminal-container {
+            flex: 1;
+            display: flex;
+            gap: 10px;
+            min-height: 0;
+        }
+
+        .terminal-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            backdrop-filter: blur(16px);
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .terminal-wrapper:hover {
+            border-color: rgba(56,189,248,0.4);
+            box-shadow: 0 0 20px rgba(56,189,248,0.08), inset 0 0 30px rgba(56,189,248,0.02);
+        }
+
+        .terminal-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 16px;
+            background: rgba(6, 13, 26, 0.6);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .terminal-dots {
+            display: flex;
+            gap: 5px;
+        }
+
+        .terminal-dots span {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+        }
+        .terminal-dots .dot-r { background: rgba(248,113,113,0.5); }
+        .terminal-dots .dot-y { background: rgba(251,191,36,0.5); }
+        .terminal-dots .dot-g { background: rgba(74,222,128,0.5); }
+
+        .terminal-label {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.75rem;
+            letter-spacing: 0.15em;
+            color: var(--text-muted);
+            flex: 1;
+            text-align: center;
+        }
+
+        .terminal {
+            flex: 1;
+            background: var(--bg-terminal);
+            padding: 8px;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* xterm overrides */
+        .xterm { height: 100% !important; }
+        .xterm-viewport {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(56,189,248,0.3) transparent;
+        }
+        .xterm-viewport::-webkit-scrollbar { width: 6px; }
+        .xterm-viewport::-webkit-scrollbar-track { background: transparent; }
+        .xterm-viewport::-webkit-scrollbar-thumb {
+            background: rgba(56,189,248,0.3);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="main-container">
+
+        <!-- Header -->
+        <div class="header">
+            <div class="header-brand">
+                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="24,4 44,36 4,36" stroke="#38bdf8" stroke-width="2" fill="rgba(56,189,248,0.08)"/>
+                    <polygon points="24,12 38,34 10,34" stroke="rgba(56,189,248,0.4)" stroke-width="1" fill="none"/>
+                    <circle cx="24" cy="28" r="3" fill="#38bdf8" opacity="0.9"/>
+                </svg>
+                <div class="header-brand-text">
+                    <span class="header-title">TREX WEB</span>
+                    <span class="header-user">{{ username }}</span>
+                </div>
+            </div>
+
+            <div class="nav-links">
+                <a href="{{ url_for('index') }}">返回终端</a>
+                <a href="{{ url_for('network_ports') }}">网口配置</a>
+                <a href="{{ url_for('trex_control') }}">TRex 控制</a>
+                <a href="{{ url_for('astf_editor') }}">ASTF 配置</a>
+                <a href="{{ url_for('trex_docs') }}">使用文档</a>
+                {% if session.get('username') and is_admin %}
+                <div class="nav-divider"></div>
+                <a href="{{ url_for('trex_admin') }}">任务管理</a>
+                <a href="{{ url_for('iptables_management') }}">管理主机</a>
+                {% endif %}
+                <div class="nav-divider"></div>
+                <a href="{{ url_for('change_password') }}">修改密码</a>
+                <a href="{{ url_for('logout') }}" class="nav-danger">退出登录</a>
+            </div>
+        </div>
+
+        <!-- Status bar -->
+        <div class="status-bar">
+            <div class="status-dot"></div>
+            <span id="connection-status">连接状态: 连接中...</span>
+        </div>
+
+        <!-- Terminals -->
+        <div id="terminal-container">
+            <div class="terminal-wrapper">
+                <div class="terminal-header">
+                    <div class="terminal-dots">
+                        <span class="dot-r"></span>
+                        <span class="dot-y"></span>
+                        <span class="dot-g"></span>
+                    </div>
+                    <span class="terminal-label">— 窗口 A —</span>
+                </div>
+                <div id="terminal1" class="terminal"></div>
+            </div>
+
+            <div class="terminal-wrapper">
+                <div class="terminal-header">
+                    <div class="terminal-dots">
+                        <span class="dot-r"></span>
+                        <span class="dot-y"></span>
+                        <span class="dot-g"></span>
+                    </div>
+                    <span class="terminal-label">— 窗口 B —</span>
+                </div>
+                <div id="terminal2" class="terminal"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const appBase = "{{ request.script_root or '' }}";
+        const loginUrl = "{{ url_for('login') }}";
+        const socket = io({
+            path: `${appBase}/socket.io`,
+            transports: ['websocket', 'polling'],
+            reconnection: true,
+            reconnectionAttempts: 5,
+            reconnectionDelay: 1000
+        });
+        const terminals = {};
+        const fitAddons = {};
+
+        ['terminal1', 'terminal2'].forEach((id, idx) => {
+            const term = new Terminal({
+                cursorBlink: true,
+                theme: {
+                    background: '#060d1a',
+                    foreground: '#00ffff',
+                    cursor: '#38bdf8'
+                },
+                fontSize: 12,
+                fontWeight: 'bold'
+            });
+            const fitAddon = new FitAddon.FitAddon();
+            term.loadAddon(fitAddon);
+            term.open(document.getElementById(id));
+            fitAddon.fit();
+            terminals[id] = term;
+            fitAddons[id] = fitAddon;
+
+            term.onData(data => {
+                socket.emit(`input${idx + 1}`, data);
+            });
+
+            window.addEventListener('resize', () => fitAddon.fit());
+        });
+
+        socket.on('connect', () => {
+            document.getElementById('connection-status').textContent = '连接状态: 已连接';
+        });
+
+        socket.on('connect_error', err => {
+            document.getElementById('connection-status').textContent = `连接状态: 连接失败 (${err.message})`;
+            terminals['terminal1'].writeln(`\r\n\x1b[31m[连接失败: ${err.message}]\x1b[0m\r\n`);
+            terminals['terminal2'].writeln(`\r\n\x1b[31m[连接失败: ${err.message}]\x1b[0m\r\n`);
+        });
+
+        socket.on('reconnect_attempt', attempt => {
+            document.getElementById('connection-status').textContent = `连接状态: 正在尝试重连 (${attempt}/5)`;
+            terminals['terminal1'].writeln(`\r\n\x1b[33m[正在尝试重连 (${attempt}/5)]\x1b[0m\r\n`);
+            terminals['terminal2'].writeln(`\r\n\x1b[33m[正在尝试重连 (${attempt}/5)]\x1b[0m\r\n`);
+        });
+
+        socket.on('reconnect_failed', () => {
+            document.getElementById('connection-status').textContent = '连接状态: 重连失败，请刷新页面';
+            terminals['terminal1'].writeln('\r\n\x1b[31m[重连失败，请刷新页面]\x1b[0m\r\n');
+            terminals['terminal2'].writeln('\r\n\x1b[31m[重连失败，请刷新页面]\x1b[0m\r\n');
+        });
+
+        socket.on('auth_required', data => {
+            document.getElementById('connection-status').textContent = '连接状态: 需要登录';
+            terminals['terminal1'].writeln(`\r\n\x1b[31m${data.message}\x1b[0m\r\n`);
+            terminals['terminal2'].writeln(`\r\n\x1b[31m${data.message}\x1b[0m\r\n`);
+            setTimeout(() => window.location.href = loginUrl, 2000);
+        });
+
+        socket.on('connection_error', data => {
+            document.getElementById('connection-status').textContent = `连接状态: ${data.message}`;
+            terminals['terminal1'].writeln(`\r\n\x1b[31m${data.message}: ${data.details}\x1b[0m\r\n`);
+            terminals['terminal2'].writeln(`\r\n\x1b[31m${data.message}: ${data.details}\x1b[0m\r\n`);
+        });
+
+        socket.on('connection_success', data => {
+            document.getElementById('connection-status').textContent = `连接状态: 已连接 (用户: ${data.username}, 目录: ${data.user_dir})`;
+        });
+
+        socket.on('output1', data => terminals['terminal1'].write(data));
+        socket.on('output2', data => terminals['terminal2'].write(data));
+
+        socket.on('disconnect', () => {
+            document.getElementById('connection-status').textContent = '连接状态: 已断开';
+            terminals['terminal1'].writeln('\r\n\x1b[33m[已断开]\x1b[0m\r\n');
+            terminals['terminal2'].writeln('\r\n\x1b[33m[已断开]\x1b[0m\r\n');
+        });
+    </script>
+</body>
+</html>

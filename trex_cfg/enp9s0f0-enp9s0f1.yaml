@@ -1,0 +1,15 @@
+- version: 2
+  port_limit: 2
+  c: 1
+  port_bandwidth_gb: 10
+  memory:
+    mbuf_2048: 204800
+  prefix: work_10g_2
+  interfaces: ['09:00.0', '09:00.1']
+  zmq_pub_port: 4520
+  zmq_rpc_port: 4521
+  port_info:
+    - dest_mac: 00:90:0b:38:9a:0b
+      src_mac:  00:90:0b:38:9a:0a
+    - dest_mac: 00:90:0b:38:9a:0a
+      src_mac:  00:90:0b:38:9a:0b

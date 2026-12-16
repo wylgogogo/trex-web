@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>使用文档 · TREX WEB</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #38bdf8;
+            --accent-soft: rgba(56, 189, 248, 0.14);
+            --accent-strong: rgba(56, 189, 248, 0.3);
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --danger: #f87171;
+            --bg-base: #07111d;
+            --bg-layer: rgba(9, 18, 31, 0.72);
+            --bg-panel: rgba(10, 22, 36, 0.58);
+            --bg-panel-strong: rgba(10, 20, 34, 0.82);
+            --border: rgba(125, 211, 252, 0.18);
+            --border-strong: rgba(125, 211, 252, 0.3);
+            --text-primary: #e2e8f0;
+            --text-muted: #94a3b8;
+            --text-accent: #7dd3fc;
+            --code-bg: rgba(2, 8, 20, 0.72);
+            --shadow-panel: 0 18px 40px rgba(2, 6, 23, 0.22);
+            --toc-width: 296px;
+            --header-height: 62px;
+            --radius-xl: 24px;
+            --radius-lg: 18px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            height: 100vh;
+            min-height: 100vh;
+            background:
+                radial-gradient(circle at top left, rgba(56, 189, 248, 0.08), transparent 34%),
+                radial-gradient(circle at bottom right, rgba(14, 165, 233, 0.07), transparent 28%),
+                linear-gradient(180deg, #06101a 0%, #07111d 100%);
+            color: var(--text-primary);
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+        }
+
+        body::before,
+        body::after {
+            content: '';
+            position: fixed;
+            inset: auto;
+            pointer-events: none;
+            z-index: 0;
+            filter: blur(18px);
+            opacity: 0.55;
+        }
+
+        body::before {
+            width: 340px;
+            height: 340px;
+            top: 84px;
+            left: -90px;
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.12), transparent 68%);
+        }
+
+        body::after {
+            width: 420px;
+            height: 420px;
+            right: -140px;
+            bottom: -90px;
+            background: radial-gradient(circle, rgba(14, 165, 233, 0.12), transparent 70%);
+        }
+
+        .header {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            min-height: var(--header-height);
+            padding: 10px 20px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(7, 17, 29, 0.74);
+            backdrop-filter: blur(20px) saturate(125%);
+            -webkit-backdrop-filter: blur(20px) saturate(125%);
+        }
+
+        .header-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1rem;
+            letter-spacing: 0.2em;
+            color: #f8fafc;
+        }
+
+        .header-sub {
+            margin-top: 2px;
+            font-size: 0.72rem;
+            letter-spacing: 0.14em;
+            color: var(--text-accent);
+            opacity: 0.8;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .nav-links a,
+        .nav-links button {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.78rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            background: transparent;
+            cursor: pointer;
+            transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+            font-family: inherit;
+        }
+
+        .nav-links a:hover,
+        .nav-links a.active,
+        .nav-links button:hover,
+        .nav-links button.active {
+            color: var(--accent);
+            border-color: var(--accent-soft);
+            background: rgba(56, 189, 248, 0.08);
+        }
+
+        .nav-links .nav-button-primary {
+            color: #dff6ff;
+            border-color: rgba(56, 189, 248, 0.22);
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(14, 165, 233, 0.1));
+        }
+
+        .nav-links .nav-button-primary:hover {
+            color: #ffffff;
+            border-color: rgba(56, 189, 248, 0.34);
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(14, 165, 233, 0.16));
+        }
+
+        .nav-links a.nav-danger {
+            color: rgba(248, 113, 113, 0.76);
+        }
+
+        .nav-links a.nav-danger:hover {
+            color: #fca5a5;
+            border-color: rgba(248, 113, 113, 0.24);
+            background: rgba(248, 113, 113, 0.08);
+        }
+
+        .nav-divider {
+            width: 1px;
+            height: 16px;
+            background: var(--border);
+            margin: 0 4px;
+        }
+
+        .page {
+            position: relative;
+            z-index: 1;
+            max-width: 1540px;
+            height: calc(100vh - var(--header-height));
+            margin: 0 auto;
+            padding: 24px 20px 24px;
+        }
+
+        .doc-shell {
+            position: relative;
+            display: grid;
+            grid-template-columns: minmax(228px, var(--toc-width)) 16px minmax(0, 1fr);
+            height: 100%;
+            min-height: 0;
+            gap: 0;
+            align-items: stretch;
+        }
+
+        .glass-panel {
+            position: relative;
+            border: 1px solid var(--border);
+            background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.015)), var(--bg-panel);
+            box-shadow: var(--shadow-panel), inset 0 1px 0 rgba(255,255,255,0.06);
+            backdrop-filter: blur(20px) saturate(130%);
+            -webkit-backdrop-filter: blur(20px) saturate(130%);
+            overflow: hidden;
+        }
+
+        .glass-panel::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: linear-gradient(135deg, rgba(125, 211, 252, 0.09), transparent 36%, transparent 68%, rgba(125, 211, 252, 0.04));
+            opacity: 0.9;
+        }
+
+        .toc {
+            border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+            height: 100%;
+            min-height: 0;
+            padding: 20px 16px 18px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(125, 211, 252, 0.28) transparent;
+        }
+
+        .doc-panel {
+            border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+            height: 100%;
+            min-height: 0;
+            background: linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.01)), var(--bg-panel-strong);
+            padding: 28px 34px 40px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(125, 211, 252, 0.28) transparent;
+        }
+
+        .toc::-webkit-scrollbar,
+        .doc-panel::-webkit-scrollbar,
+        .markdown-body pre::-webkit-scrollbar,
+        .editor-textarea::-webkit-scrollbar,
+        .editor-preview::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        .toc::-webkit-scrollbar-track,
+        .doc-panel::-webkit-scrollbar-track,
+        .markdown-body pre::-webkit-scrollbar-track,
+        .editor-textarea::-webkit-scrollbar-track,
+        .editor-preview::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .toc::-webkit-scrollbar-thumb,
+        .doc-panel::-webkit-scrollbar-thumb,
+        .markdown-body pre::-webkit-scrollbar-thumb,
+        .editor-textarea::-webkit-scrollbar-thumb,
+        .editor-preview::-webkit-scrollbar-thumb {
+            border-radius: 999px;
+            background: linear-gradient(180deg, rgba(125, 211, 252, 0.32), rgba(56, 189, 248, 0.2));
+            border: 1px solid rgba(125, 211, 252, 0.14);
+        }
+
+        .toc-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            padding-bottom: 10px;
+            background: linear-gradient(180deg, rgba(10, 22, 36, 0.92), rgba(10, 22, 36, 0.72), transparent);
+            backdrop-filter: blur(8px);
+        }
+
+        .toc-title {
+            font-family: 'Share Tech Mono', monospace;
+            color: var(--text-accent);
+            font-size: 0.78rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+        }
+
+        .toc-count {
+            padding: 3px 9px;
+            border-radius: 999px;
+            border: 1px solid var(--accent-soft);
+            background: rgba(56, 189, 248, 0.08);
+            color: #d7f0ff;
+            font-size: 0.72rem;
+            letter-spacing: 0.12em;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        .toc-list {
+            position: relative;
+            display: grid;
+            gap: 6px;
+        }
+
+        .toc-link {
+            position: relative;
+            display: block;
+            padding: 10px 14px;
+            border-radius: 14px;
+            text-decoration: none;
+            color: var(--text-muted);
+            border: 1px solid transparent;
+            transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+            line-height: 1.45;
+            font-size: 0.9rem;
+        }
+
+        .toc-link:hover {
+            color: var(--text-primary);
+            border-color: rgba(125, 211, 252, 0.16);
+            background: rgba(56, 189, 248, 0.06);
+            transform: translateX(2px);
+        }
+
+        .toc-link.active {
+            color: #f0f9ff;
+            border-color: var(--border-strong);
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(14, 165, 233, 0.08));
+            box-shadow: inset 3px 0 0 rgba(125, 211, 252, 0.75), 0 10px 24px rgba(2, 6, 23, 0.16);
+        }
+
+        .toc-link.level-2 {
+            padding-left: 24px;
+        }
+
+        .toc-link.level-3 {
+            padding-left: 36px;
+            font-size: 0.84rem;
+        }
+
+        .doc-resizer {
+            position: relative;
+            cursor: col-resize;
+            user-select: none;
+            touch-action: none;
+        }
+
+        .doc-resizer::before {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 20px;
+            bottom: 20px;
+            width: 2px;
+            transform: translateX(-50%);
+            border-radius: 999px;
+            background: linear-gradient(180deg, rgba(125, 211, 252, 0.08), rgba(125, 211, 252, 0.4), rgba(125, 211, 252, 0.08));
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.16);
+        }
+
+        .doc-resizer::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 12px;
+            height: 58px;
+            transform: translate(-50%, -50%);
+            border-radius: 999px;
+            border: 1px solid rgba(125, 211, 252, 0.22);
+            background:
+                linear-gradient(180deg, rgba(125, 211, 252, 0.18), rgba(125, 211, 252, 0.06)),
+                radial-gradient(circle at center, rgba(125, 211, 252, 0.48) 0 1px, transparent 1px 100%);
+            background-size: 100% 100%, 4px 9px;
+            background-repeat: no-repeat, repeat-y;
+            background-position: center, center;
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.14);
+        }
+
+        .doc-shell.dragging .doc-resizer::before,
+        .doc-resizer:hover::before {
+            background: linear-gradient(180deg, rgba(125, 211, 252, 0.2), rgba(125, 211, 252, 0.66), rgba(125, 211, 252, 0.2));
+        }
+
+        .markdown-body {
+            position: relative;
+            z-index: 1;
+            max-width: 980px;
+            margin: 0 auto;
+            line-height: 1.86;
+            overflow-wrap: anywhere;
+        }
+
+        .markdown-body h1,
+        .markdown-body h2,
+        .markdown-body h3,
+        .markdown-body h4 {
+            font-family: 'Share Tech Mono', monospace;
+            color: var(--text-accent);
+            line-height: 1.34;
+            margin-top: 1.8em;
+            margin-bottom: 0.74em;
+            scroll-margin-top: calc(var(--header-height) + 26px);
+        }
+
+        .markdown-body h1 {
+            margin-top: 0;
+            font-size: 2rem;
+            color: #f0f9ff;
+        }
+
+        .markdown-body h2 {
+            font-size: 1.32rem;
+        }
+
+        .markdown-body h3 {
+            font-size: 1.04rem;
+        }
+
+        .markdown-body h4 {
+            font-size: 0.92rem;
+        }
+
+        .markdown-body p,
+        .markdown-body ul,
+        .markdown-body ol,
+        .markdown-body pre,
+        .markdown-body blockquote,
+        .markdown-body img {
+            margin-bottom: 1rem;
+        }
+
+        .markdown-body ul,
+        .markdown-body ol {
+            padding-left: 1.45rem;
+        }
+
+        .markdown-body li {
+            margin-bottom: 0.38rem;
+        }
+
+        .markdown-body strong {
+            color: #f8fafc;
+        }
+
+        .markdown-body a {
+            color: #7dd3fc;
+            text-decoration: none;
+            border-bottom: 1px dashed rgba(125, 211, 252, 0.32);
+        }
+
+        .markdown-body a:hover {
+            color: #d7f0ff;
+            border-bottom-color: rgba(125, 211, 252, 0.68);
+        }
+
+        .markdown-body img {
+            display: block;
+            width: auto;
+            max-width: 100%;
+            border-radius: 18px;
+            border: 1px solid rgba(125, 211, 252, 0.16);
+            box-shadow: 0 20px 40px rgba(2, 6, 23, 0.24);
+            background: rgba(255,255,255,0.03);
+        }
+
+        .markdown-body code {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.88em;
+            color: #d6f1ff;
+            background: rgba(56, 189, 248, 0.09);
+            border: 1px solid rgba(56, 189, 248, 0.12);
+            border-radius: 8px;
+            padding: 0.12em 0.42em;
+        }
+
+        .markdown-body pre {
+            background: var(--code-bg);
+            border: 1px solid rgba(125, 211, 252, 0.16);
+            border-radius: var(--radius-lg);
+            padding: 16px 18px;
+            overflow: auto;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
+        }
+
+        .markdown-body pre code {
+            display: block;
+            white-space: pre-wrap;
+            background: transparent;
+            border: 0;
+            padding: 0;
+            color: #cbd5e1;
+        }
+
+        .markdown-body blockquote {
+            padding: 10px 14px;
+            border-left: 3px solid rgba(125, 211, 252, 0.42);
+            border-radius: 0 12px 12px 0;
+            color: #d3e5f4;
+            background: rgba(56, 189, 248, 0.05);
+        }
+
+        .empty-doc {
+            padding: 18px;
+            border-radius: 16px;
+            border: 1px solid rgba(248, 113, 113, 0.16);
+            background: rgba(127, 29, 29, 0.18);
+            color: #fecaca;
+        }
+
+        .editor-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 120;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(2, 8, 20, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        .editor-overlay.open {
+            display: flex;
+        }
+
+        .editor-modal {
+            position: relative;
+            width: min(1560px, 100%);
+            height: min(900px, calc(100vh - 40px));
+            border-radius: 28px;
+            border: 1px solid rgba(125, 211, 252, 0.18);
+            background: linear-gradient(180deg, rgba(8, 17, 28, 0.98), rgba(6, 14, 24, 0.96));
+            box-shadow: 0 24px 70px rgba(2, 6, 23, 0.45);
+            overflow: hidden;
+            display: grid;
+            grid-template-rows: auto auto minmax(0, 1fr);
+        }
+
+        .editor-modal::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: linear-gradient(135deg, rgba(125, 211, 252, 0.06), transparent 34%, transparent 70%, rgba(56, 189, 248, 0.03));
+        }
+
+        .editor-header,
+        .editor-toolbar {
+            position: relative;
+            z-index: 1;
+            padding: 16px 20px;
+            border-bottom: 1px solid rgba(125, 211, 252, 0.12);
+        }
+
+        .editor-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .editor-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.94rem;
+            letter-spacing: 0.16em;
+            color: #f8fafc;
+        }
+
+        .editor-subtitle {
+            margin-top: 6px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .editor-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .editor-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .editor-button {
+            border: 1px solid rgba(125, 211, 252, 0.18);
+            background: rgba(10, 22, 36, 0.78);
+            color: #d9f3ff;
+            border-radius: 999px;
+            padding: 10px 16px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+        }
+
+        .editor-button:hover {
+            transform: translateY(-1px);
+            border-color: rgba(125, 211, 252, 0.34);
+            background: rgba(13, 29, 46, 0.96);
+        }
+
+        .editor-button.primary {
+            color: #f8feff;
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.26), rgba(14, 165, 233, 0.14));
+            border-color: rgba(56, 189, 248, 0.32);
+        }
+
+        .editor-button.success {
+            color: #f0fdf4;
+            background: linear-gradient(135deg, rgba(34, 197, 94, 0.2), rgba(21, 128, 61, 0.12));
+            border-color: rgba(34, 197, 94, 0.34);
+        }
+
+        .editor-button.ghost {
+            color: var(--text-muted);
+        }
+
+        .editor-status {
+            margin-left: auto;
+            min-height: 24px;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+        }
+
+        .editor-status.success {
+            color: #86efac;
+        }
+
+        .editor-status.error {
+            color: #fca5a5;
+        }
+
+        .editor-status.busy {
+            color: #fcd34d;
+        }
+
+        .editor-layout {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+            min-height: 0;
+        }
+
+        .editor-pane {
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .editor-pane + .editor-pane {
+            border-left: 1px solid rgba(125, 211, 252, 0.12);
+        }
+
+        .editor-pane-header {
+            padding: 12px 18px;
+            border-bottom: 1px solid rgba(125, 211, 252, 0.1);
+            background: rgba(8, 18, 30, 0.72);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.76rem;
+            letter-spacing: 0.14em;
+            color: var(--text-accent);
+            text-transform: uppercase;
+        }
+
+        .editor-textarea {
+            flex: 1;
+            width: 100%;
+            resize: none;
+            border: 0;
+            outline: none;
+            padding: 18px 20px 24px;
+            background: rgba(3, 10, 18, 0.62);
+            color: #e2e8f0;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.92rem;
+            line-height: 1.7;
+            overflow: auto;
+        }
+
+        .editor-preview {
+            flex: 1;
+            min-height: 0;
+            padding: 18px 20px 24px;
+            overflow: auto;
+            background: rgba(7, 16, 27, 0.54);
+        }
+
+        .editor-tip {
+            padding: 0 20px 16px;
+            color: var(--text-muted);
+            font-size: 0.84rem;
+        }
+
+        @media (max-width: 1080px) {
+            body {
+                height: auto;
+                overflow-y: auto;
+                overflow-x: hidden;
+            }
+
+            .page {
+                height: auto;
+                padding-left: 16px;
+                padding-right: 16px;
+            }
+
+            .doc-shell {
+                grid-template-columns: 1fr;
+                gap: 14px;
+            }
+
+            .doc-resizer {
+                display: none;
+            }
+
+            .toc,
+            .doc-panel {
+                height: auto;
+                min-height: 0;
+                max-height: none;
+                border-radius: var(--radius-xl);
+            }
+
+            .editor-modal {
+                width: 100%;
+                height: calc(100vh - 24px);
+                border-radius: 22px;
+            }
+
+            .editor-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .editor-pane + .editor-pane {
+                border-left: 0;
+                border-top: 1px solid rgba(125, 211, 252, 0.12);
+            }
+
+            .editor-preview {
+                min-height: 280px;
+            }
+        }
+
+        @media (max-width: 760px) {
+            .header {
+                align-items: flex-start;
+                gap: 12px;
+                flex-direction: column;
+            }
+
+            .nav-links {
+                justify-content: flex-start;
+            }
+
+            .doc-panel {
+                padding: 22px 18px 28px;
+            }
+
+            .markdown-body h1 {
+                font-size: 1.64rem;
+            }
+
+            .editor-header,
+            .editor-toolbar {
+                padding-left: 14px;
+                padding-right: 14px;
+            }
+
+            .editor-status {
+                width: 100%;
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <div class="header-title">TREX WEB</div>
+            <div class="header-sub">使用文档</div>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('index') }}">返回终端</a>
+            <a href="{{ url_for('network_ports') }}">网口配置</a>
+            <a href="{{ url_for('trex_control') }}">TRex 控制</a>
+            <a href="{{ url_for('astf_editor') }}">ASTF 配置</a>
+            <a href="{{ url_for('trex_docs') }}" class="active">使用文档</a>
+            {% if is_admin %}
+            <button type="button" class="nav-button-primary" id="open-doc-editor">编辑文档</button>
+            <div class="nav-divider"></div>
+            <a href="{{ url_for('trex_admin') }}">任务管理</a>
+            <a href="{{ url_for('iptables_management') }}">管理主机</a>
+            {% endif %}
+            <div class="nav-divider"></div>
+            <a href="{{ url_for('change_password') }}">修改密码</a>
+            <a href="{{ url_for('logout') }}" class="nav-danger">退出登录</a>
+        </div>
+    </div>
+
+    <main class="page">
+        <section class="doc-shell" id="doc-shell">
+            <aside class="toc glass-panel" id="toc-panel">
+                <div class="toc-header">
+                    <div class="toc-title">目录</div>
+                    <div class="toc-count" id="toc-count">00</div>
+                </div>
+                <nav class="toc-list" id="toc"></nav>
+            </aside>
+            <div class="doc-resizer" id="doc-resizer" aria-label="调整目录宽度" role="separator"></div>
+            <article class="doc-panel glass-panel" id="doc-panel">
+                <div class="markdown-body" id="markdown-root"></div>
+            </article>
+        </section>
+    </main>
+
+    {% if is_admin %}
+    <div class="editor-overlay" id="doc-editor-overlay">
+        <div class="editor-modal">
+            <div class="editor-header">
+                <div>
+                    <div class="editor-title">文档编辑器</div>
+                    <div class="editor-subtitle">支持 Markdown。可直接复制图片后在编辑区粘贴，系统会自动上传并插入图片链接。</div>
+                </div>
+                <button type="button" class="editor-button ghost" id="close-doc-editor">关闭</button>
+            </div>
+            <div class="editor-toolbar">
+                <div class="editor-actions">
+                    <button type="button" class="editor-button" id="load-published-doc">加载已发布</button>
+                    <button type="button" class="editor-button" id="load-draft-doc">加载草稿</button>
+                    <button type="button" class="editor-button primary" id="save-draft-doc">保存草稿</button>
+                    <button type="button" class="editor-button success" id="publish-doc">发布文档</button>
+                </div>
+                <div class="editor-status" id="editor-status">提示：粘贴图片后会自动上传并插入 Markdown。</div>
+            </div>
+            <div class="editor-layout">
+                <section class="editor-pane">
+                    <div class="editor-pane-header">Markdown</div>
+                    <textarea class="editor-textarea" id="doc-editor-textarea" spellcheck="false"></textarea>
+                    <div class="editor-tip">支持标题、列表、代码块、链接、图片。图片建议直接 Ctrl+V 粘贴。</div>
+                </section>
+                <section class="editor-pane">
+                    <div class="editor-pane-header">实时预览</div>
+                    <div class="editor-preview">
+                        <div class="markdown-body" id="doc-editor-preview"></div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <script id="doc-source" type="application/json">{{ markdown_content|tojson }}</script>
+    <script id="doc-draft-source" type="application/json">{{ draft_content|tojson }}</script>
+    <script id="doc-admin-flag" type="application/json">{{ is_admin|tojson }}</script>
+    <script>
+        (function () {
+            const sourceNode = document.getElementById('doc-source');
+            const draftNode = document.getElementById('doc-draft-source');
+            const adminNode = document.getElementById('doc-admin-flag');
+            const markdownRoot = document.getElementById('markdown-root');
+            const tocRoot = document.getElementById('toc');
+            const tocCount = document.getElementById('toc-count');
+            const docShell = document.getElementById('doc-shell');
+            const tocPanel = document.getElementById('toc-panel');
+            const docPanel = document.getElementById('doc-panel');
+            const docResizer = document.getElementById('doc-resizer');
+            const isAdmin = adminNode ? JSON.parse(adminNode.textContent || 'false') : false;
+
+            let publishedMarkdown = sourceNode ? JSON.parse(sourceNode.textContent || '""') : '';
+            let draftMarkdown = draftNode ? JSON.parse(draftNode.textContent || '""') : '';
+
+            const editorOverlay = document.getElementById('doc-editor-overlay');
+            const openEditorButton = document.getElementById('open-doc-editor');
+            const closeEditorButton = document.getElementById('close-doc-editor');
+            const loadPublishedButton = document.getElementById('load-published-doc');
+            const loadDraftButton = document.getElementById('load-draft-doc');
+            const saveDraftButton = document.getElementById('save-draft-doc');
+            const publishButton = document.getElementById('publish-doc');
+            const editorTextarea = document.getElementById('doc-editor-textarea');
+            const editorPreview = document.getElementById('doc-editor-preview');
+            const editorStatus = document.getElementById('editor-status');
+
+            let tocLinks = [];
+            let headingNodes = [];
+            let activeId = '';
+            let scrollTarget = window;
+            let scrollingHandlerBound = false;
+            let ticking = false;
+
+            function escapeHtml(text) {
+                return String(text)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function renderInline(text) {
+                let html = escapeHtml(text);
+                html = html.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, function (_, alt, url, title) {
+                    const titleAttr = title ? ' title="' + escapeHtml(title) + '"' : '';
+                    return '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(alt) + '"' + titleAttr + '>';
+                });
+                html = html.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, function (_, label, url, title) {
+                    const titleAttr = title ? ' title="' + escapeHtml(title) + '"' : '';
+                    return '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer"' + titleAttr + '>' + escapeHtml(label) + '</a>';
+                });
+                html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+                html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+                return html;
+            }
+
+            function slugify(text, used) {
+                const base = String(text)
+                    .toLowerCase()
+                    .replace(/[^\w\u4e00-\u9fa5\s-]/g, '')
+                    .trim()
+                    .replace(/\s+/g, '-') || 'section';
+                let slug = base;
+                let index = 2;
+                while (used.has(slug)) {
+                    slug = base + '-' + index;
+                    index += 1;
+                }
+                used.add(slug);
+                return slug;
+            }
+
+            function renderMarkdown(mdText) {
+                const lines = String(mdText || '').replace(/\r\n/g, '\n').split('\n');
+                const html = [];
+                const toc = [];
+                const usedIds = new Set();
+                let inCode = false;
+                let codeBuffer = [];
+                let listType = null;
+                let paragraph = [];
+
+                function flushParagraph() {
+                    if (!paragraph.length) {
+                        return;
+                    }
+                    html.push('<p>' + renderInline(paragraph.join(' ')) + '</p>');
+                    paragraph = [];
+                }
+
+                function closeList() {
+                    if (!listType) {
+                        return;
+                    }
+                    html.push(listType === 'ol' ? '</ol>' : '</ul>');
+                    listType = null;
+                }
+
+                function openList(type) {
+                    if (listType === type) {
+                        return;
+                    }
+                    closeList();
+                    html.push(type === 'ol' ? '<ol>' : '<ul>');
+                    listType = type;
+                }
+
+                for (const rawLine of lines) {
+                    const trimmed = rawLine.trim();
+
+                    if (trimmed.startsWith('```')) {
+                        flushParagraph();
+                        closeList();
+                        if (!inCode) {
+                            inCode = true;
+                            codeBuffer = [];
+                        } else {
+                            html.push('<pre><code>' + escapeHtml(codeBuffer.join('\n')) + '</code></pre>');
+                            inCode = false;
+                            codeBuffer = [];
+                        }
+                        continue;
+                    }
+
+                    if (inCode) {
+                        codeBuffer.push(rawLine);
+                        continue;
+                    }
+
+                    if (!trimmed) {
+                        flushParagraph();
+                        closeList();
+                        continue;
+                    }
+
+                    const headingMatch = trimmed.match(/^(#{1,4})\s+(.*)$/);
+                    if (headingMatch) {
+                        flushParagraph();
+                        closeList();
+                        const level = headingMatch[1].length;
+                        const text = headingMatch[2].trim();
+                        const id = slugify(text, usedIds);
+                        html.push('<h' + level + ' id="' + id + '">' + renderInline(text) + '</h' + level + '>');
+                        if (level <= 3) {
+                            toc.push({ level, text, id });
+                        }
+                        continue;
+                    }
+
+                    if (trimmed.startsWith('> ')) {
+                        flushParagraph();
+                        closeList();
+                        html.push('<blockquote>' + renderInline(trimmed.slice(2)) + '</blockquote>');
+                        continue;
+                    }
+
+                    const orderedMatch = trimmed.match(/^\d+\.\s+(.*)$/);
+                    if (orderedMatch) {
+                        flushParagraph();
+                        openList('ol');
+                        html.push('<li>' + renderInline(orderedMatch[1]) + '</li>');
+                        continue;
+                    }
+
+                    const unorderedMatch = trimmed.match(/^[-*]\s+(.*)$/);
+                    if (unorderedMatch) {
+                        flushParagraph();
+                        openList('ul');
+                        html.push('<li>' + renderInline(unorderedMatch[1]) + '</li>');
+                        continue;
+                    }
+
+                    closeList();
+                    paragraph.push(trimmed);
+                }
+
+                if (inCode && codeBuffer.length) {
+                    html.push('<pre><code>' + escapeHtml(codeBuffer.join('\n')) + '</code></pre>');
+                }
+
+                flushParagraph();
+                closeList();
+                return { html: html.join('\n'), toc: toc };
+            }
+
+            function bindDocScrollListener() {
+                const desktop = window.innerWidth > 1080;
+                const nextTarget = desktop ? docPanel : window;
+                if (scrollingHandlerBound && scrollTarget !== nextTarget) {
+                    scrollTarget.removeEventListener('scroll', onScroll);
+                    scrollingHandlerBound = false;
+                }
+                scrollTarget = nextTarget;
+                if (!scrollingHandlerBound && headingNodes.length) {
+                    scrollTarget.addEventListener('scroll', onScroll, { passive: true });
+                    scrollingHandlerBound = true;
+                }
+            }
+
+            function updateTocScroll(link) {
+                if (!link || window.innerWidth <= 1080) {
+                    return;
+                }
+                const top = link.offsetTop - tocPanel.clientHeight * 0.36;
+                tocPanel.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+            }
+
+            function setActiveToc(id, syncScroll) {
+                if (!id || (id === activeId && !syncScroll)) {
+                    return;
+                }
+                activeId = id;
+                let currentLink = null;
+                tocLinks.forEach(function (link) {
+                    const isActive = link.dataset.target === id;
+                    link.classList.toggle('active', isActive);
+                    if (isActive) {
+                        currentLink = link;
+                    }
+                });
+                if (syncScroll !== false) {
+                    updateTocScroll(currentLink);
+                }
+            }
+
+            function getCurrentHeadingId() {
+                if (!headingNodes.length) {
+                    return '';
+                }
+                if (window.innerWidth > 1080) {
+                    const marker = 40;
+                    let current = headingNodes[0].id;
+                    for (const node of headingNodes) {
+                        if (node.offsetTop - docPanel.scrollTop <= marker) {
+                            current = node.id;
+                        } else {
+                            break;
+                        }
+                    }
+                    return current;
+                }
+                const offset = Number.parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-height'), 10) || 62;
+                const marker = offset + 28;
+                let current = headingNodes[0].id;
+                for (const node of headingNodes) {
+                    if (node.getBoundingClientRect().top <= marker) {
+                        current = node.id;
+                    } else {
+                        break;
+                    }
+                }
+                return current;
+            }
+
+            function onScroll() {
+                if (ticking) {
+                    return;
+                }
+                ticking = true;
+                window.requestAnimationFrame(function () {
+                    ticking = false;
+                    const currentId = getCurrentHeadingId();
+                    if (currentId) {
+                        setActiveToc(currentId, false);
+                    }
+                });
+            }
+
+            function scrollHeadingIntoView(target) {
+                if (window.innerWidth > 1080) {
+                    const top = Math.max(0, target.offsetTop - 18);
+                    docPanel.scrollTo({ top: top, behavior: 'smooth' });
+                } else {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+
+            function mountDocument(content) {
+                const rendered = renderMarkdown(content);
+                if (!rendered.html) {
+                    markdownRoot.innerHTML = '<div class="empty-doc">未读取到文档内容，请检查本地 Markdown 文件。</div>';
+                    tocRoot.innerHTML = '';
+                    tocCount.textContent = '00';
+                    tocLinks = [];
+                    headingNodes = [];
+                    activeId = '';
+                    return;
+                }
+
+                markdownRoot.innerHTML = rendered.html;
+                tocRoot.innerHTML = rendered.toc.map(function (item) {
+                    return '<a class="toc-link level-' + item.level + '" href="#' + item.id + '" data-target="' + item.id + '">' + escapeHtml(item.text) + '</a>';
+                }).join('');
+                tocCount.textContent = String(rendered.toc.length).padStart(2, '0');
+
+                tocLinks = Array.from(tocRoot.querySelectorAll('.toc-link'));
+                headingNodes = tocLinks.map(function (link) {
+                    return document.getElementById(link.dataset.target);
+                }).filter(Boolean);
+                activeId = headingNodes.length ? headingNodes[0].id : '';
+
+                tocLinks.forEach(function (link) {
+                    link.addEventListener('click', function (event) {
+                        event.preventDefault();
+                        const target = document.getElementById(link.dataset.target);
+                        if (!target) {
+                            return;
+                        }
+                        scrollHeadingIntoView(target);
+                        setActiveToc(link.dataset.target, true);
+                    });
+                });
+
+                bindDocScrollListener();
+                if (headingNodes.length) {
+                    setActiveToc(activeId, false);
+                    onScroll();
+                }
+            }
+
+            function setEditorStatus(message, tone) {
+                if (!editorStatus) {
+                    return;
+                }
+                editorStatus.textContent = message;
+                editorStatus.className = 'editor-status' + (tone ? ' ' + tone : '');
+            }
+
+            function updateEditorPreview() {
+                if (!editorTextarea || !editorPreview) {
+                    return;
+                }
+                const rendered = renderMarkdown(editorTextarea.value);
+                editorPreview.innerHTML = rendered.html || '<div class="empty-doc">编辑区暂无内容。</div>';
+            }
+
+            function setTextareaValue(content) {
+                if (!editorTextarea) {
+                    return;
+                }
+                editorTextarea.value = content || '';
+                updateEditorPreview();
+            }
+
+            function openEditor() {
+                if (!editorOverlay) {
+                    return;
+                }
+                setTextareaValue(draftMarkdown || publishedMarkdown || '');
+                setEditorStatus('提示：粘贴图片后会自动上传并插入 Markdown。', '');
+                editorOverlay.classList.add('open');
+                document.body.style.overflow = 'hidden';
+                window.setTimeout(function () {
+                    if (editorTextarea) {
+                        editorTextarea.focus();
+                    }
+                }, 60);
+            }
+
+            function closeEditor() {
+                if (!editorOverlay) {
+                    return;
+                }
+                editorOverlay.classList.remove('open');
+                document.body.style.overflow = '';
+            }
+
+            async function refreshDocContent() {
+                const response = await fetch('/trex/docs/content', { credentials: 'same-origin' });
+                const data = await response.json();
+                if (!data.success) {
+                    throw new Error(data.error || '读取文档失败');
+                }
+                publishedMarkdown = data.published || '';
+                draftMarkdown = data.draft || publishedMarkdown || '';
+                return data;
+            }
+
+            async function saveDoc(action) {
+                if (!editorTextarea) {
+                    return;
+                }
+                const isPublish = action === 'publish';
+                setEditorStatus(isPublish ? '正在发布文档...' : '正在保存草稿...', 'busy');
+                const response = await fetch('/trex/docs/content', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        action: action,
+                        content: editorTextarea.value
+                    })
+                });
+                const data = await response.json();
+                if (!data.success) {
+                    throw new Error(data.error || '保存失败');
+                }
+                draftMarkdown = editorTextarea.value;
+                if (isPublish) {
+                    publishedMarkdown = editorTextarea.value;
+                    mountDocument(publishedMarkdown);
+                }
+                setEditorStatus(data.message || (isPublish ? '文档已发布' : '草稿已保存'), 'success');
+            }
+
+            function insertTextAtCursor(text) {
+                if (!editorTextarea) {
+                    return;
+                }
+                const start = editorTextarea.selectionStart || 0;
+                const end = editorTextarea.selectionEnd || 0;
+                const before = editorTextarea.value.slice(0, start);
+                const after = editorTextarea.value.slice(end);
+                const needsLeadingBreak = before && !before.endsWith('\n') ? '\n' : '';
+                const needsTrailingBreak = after && !after.startsWith('\n') ? '\n' : '';
+                const insertion = needsLeadingBreak + text + needsTrailingBreak;
+                editorTextarea.value = before + insertion + after;
+                const cursor = before.length + insertion.length;
+                editorTextarea.setSelectionRange(cursor, cursor);
+                updateEditorPreview();
+                editorTextarea.focus();
+            }
+
+            async function uploadImage(file) {
+                const formData = new FormData();
+                formData.append('image', file, file.name || 'pasted-image.png');
+                const response = await fetch('/trex/docs/images', {
+                    method: 'POST',
+                    body: formData,
+                    credentials: 'same-origin'
+                });
+                const data = await response.json();
+                if (!data.success) {
+                    throw new Error(data.error || '图片上传失败');
+                }
+                return data;
+            }
+
+            mountDocument(publishedMarkdown);
+
+            let dragState = null;
+
+            function beginDrag(clientX) {
+                if (window.innerWidth <= 1080) {
+                    return;
+                }
+                dragState = {
+                    startX: clientX,
+                    startWidth: tocPanel.getBoundingClientRect().width
+                };
+                docShell.classList.add('dragging');
+                document.body.style.cursor = 'col-resize';
+                document.body.style.userSelect = 'none';
+            }
+
+            function updateDrag(clientX) {
+                if (!dragState) {
+                    return;
+                }
+                const nextWidth = Math.min(420, Math.max(228, dragState.startWidth + clientX - dragState.startX));
+                document.documentElement.style.setProperty('--toc-width', nextWidth + 'px');
+            }
+
+            function endDrag() {
+                if (!dragState) {
+                    return;
+                }
+                dragState = null;
+                docShell.classList.remove('dragging');
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+            }
+
+            if (docResizer) {
+                docResizer.addEventListener('mousedown', function (event) {
+                    beginDrag(event.clientX);
+                });
+                window.addEventListener('mousemove', function (event) {
+                    updateDrag(event.clientX);
+                });
+                window.addEventListener('mouseup', endDrag);
+                docResizer.addEventListener('touchstart', function (event) {
+                    const touch = event.touches && event.touches[0];
+                    if (touch) {
+                        beginDrag(touch.clientX);
+                    }
+                }, { passive: true });
+                window.addEventListener('touchmove', function (event) {
+                    const touch = event.touches && event.touches[0];
+                    if (touch) {
+                        updateDrag(touch.clientX);
+                    }
+                }, { passive: true });
+                window.addEventListener('touchend', endDrag);
+            }
+
+            window.addEventListener('resize', function () {
+                bindDocScrollListener();
+                onScroll();
+            });
+
+            if (isAdmin && openEditorButton && editorOverlay) {
+                openEditorButton.addEventListener('click', openEditor);
+                closeEditorButton.addEventListener('click', closeEditor);
+                editorOverlay.addEventListener('click', function (event) {
+                    if (event.target === editorOverlay) {
+                        closeEditor();
+                    }
+                });
+                window.addEventListener('keydown', function (event) {
+                    if (event.key === 'Escape' && editorOverlay.classList.contains('open')) {
+                        closeEditor();
+                    }
+                });
+
+                editorTextarea.addEventListener('input', updateEditorPreview);
+
+                loadPublishedButton.addEventListener('click', async function () {
+                    try {
+                        setEditorStatus('正在加载已发布文档...', 'busy');
+                        await refreshDocContent();
+                        setTextareaValue(publishedMarkdown);
+                        setEditorStatus('已加载已发布文档', 'success');
+                    } catch (error) {
+                        setEditorStatus(error.message, 'error');
+                    }
+                });
+
+                loadDraftButton.addEventListener('click', async function () {
+                    try {
+                        setEditorStatus('正在加载草稿...', 'busy');
+                        await refreshDocContent();
+                        setTextareaValue(draftMarkdown || publishedMarkdown);
+                        setEditorStatus('已加载草稿', 'success');
+                    } catch (error) {
+                        setEditorStatus(error.message, 'error');
+                    }
+                });
+
+                saveDraftButton.addEventListener('click', async function () {
+                    try {
+                        await saveDoc('draft');
+                    } catch (error) {
+                        setEditorStatus(error.message, 'error');
+                    }
+                });
+
+                publishButton.addEventListener('click', async function () {
+                    try {
+                        await saveDoc('publish');
+                    } catch (error) {
+                        setEditorStatus(error.message, 'error');
+                    }
+                });
+
+                editorTextarea.addEventListener('paste', async function (event) {
+                    const items = Array.from((event.clipboardData && event.clipboardData.items) || []);
+                    const imageItem = items.find(function (item) {
+                        return item && item.type && item.type.indexOf('image/') === 0;
+                    });
+                    if (!imageItem) {
+                        return;
+                    }
+                    const file = imageItem.getAsFile();
+                    if (!file) {
+                        return;
+                    }
+                    event.preventDefault();
+                    try {
+                        setEditorStatus('正在上传图片...', 'busy');
+                        const result = await uploadImage(file);
+                        insertTextAtCursor(result.markdown || '');
+                        setEditorStatus('图片已上传并插入文档', 'success');
+                    } catch (error) {
+                        setEditorStatus(error.message, 'error');
+                    }
+                });
+            }
+        }());
+    </script>
+</body>
+</html>

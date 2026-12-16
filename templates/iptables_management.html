@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理主机 · TREX WEB</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #38bdf8;
+            --accent-glow: 0 0 16px rgba(56,189,248,0.3);
+            --bg-base: #020814;
+            --bg-panel: rgba(10, 18, 35, 0.9);
+            --bg-input: rgba(6, 13, 26, 0.8);
+            --border: rgba(96, 165, 250, 0.18);
+            --border-hover: rgba(56,189,248,0.45);
+            --text-primary: #e2e8f0;
+            --text-muted: #64748b;
+            --text-accent: #7dd3fc;
+            --green: #10b981;
+            --red: #f87171;
+            --amber: #f59e0b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body {
+            min-height: 100vh;
+            background: var(--bg-base);
+            font-family: 'Rajdhani', sans-serif;
+            color: var(--text-primary);
+        }
+
+        body::before {
+            content: '';
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+            background:
+                radial-gradient(ellipse 70% 50% at 15% 15%, rgba(56,189,248,0.04) 0%, transparent 60%),
+                radial-gradient(ellipse 50% 40% at 85% 85%, rgba(14,165,233,0.05) 0%, transparent 60%);
+        }
+
+        body::after {
+            content: '';
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px);
+        }
+
+        /* ── Header ── */
+        .header {
+            position: relative; z-index: 10;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 20px;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(16px);
+        }
+
+        .header::after {
+            content: '';
+            position: absolute; bottom: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        }
+
+        .header-brand { display: flex; align-items: center; gap: 12px; }
+
+        .header-brand svg {
+            width: 28px; height: 28px;
+            filter: drop-shadow(0 0 6px rgba(56,189,248,0.5));
+        }
+
+        .header-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1rem; letter-spacing: 0.2em;
+            color: #f1f5f9;
+            text-shadow: 0 0 12px rgba(56,189,248,0.3);
+        }
+
+        .header-sub {
+            font-size: 0.7rem; letter-spacing: 0.15em;
+            color: var(--accent); opacity: 0.75; margin-top: 2px;
+        }
+
+        .nav-links { display: flex; align-items: center; gap: 4px; }
+
+        .nav-links a {
+            color: var(--text-muted); text-decoration: none;
+            font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase;
+            padding: 5px 12px; border-radius: 6px; border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .nav-links a:hover {
+            color: var(--accent);
+            border-color: rgba(56,189,248,0.25);
+            background: rgba(56,189,248,0.06);
+        }
+
+        .nav-links a.nav-danger { color: rgba(248,113,113,0.7); }
+        .nav-links a.nav-danger:hover {
+            color: #fca5a5;
+            border-color: rgba(248,113,113,0.25);
+            background: rgba(248,113,113,0.06);
+        }
+
+        .nav-divider { width: 1px; height: 16px; background: var(--border); margin: 0 4px; }
+
+        /* ── Container ── */
+        .container {
+            position: relative; z-index: 1;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px 20px;
+        }
+
+        /* ── Card ── */
+        .card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(16px);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(56,189,248,0.35), transparent);
+        }
+
+        .card-header {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(6,13,26,0.5);
+        }
+
+        .card-header h2 {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.82rem; letter-spacing: 0.2em; text-transform: uppercase;
+            color: var(--text-accent);
+            margin: 0;
+        }
+
+        .card-body { padding: 20px; }
+
+        /* ── Grid ── */
+        .grid { display: grid; gap: 12px; }
+        .grid-cols-2 { grid-template-columns: repeat(2, 1fr); }
+        .grid-cols-3 { grid-template-columns: repeat(3, 1fr); }
+
+        /* ── Form ── */
+        .form-group { margin-bottom: 16px; }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 7px;
+            font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 10px 14px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 0.95rem; font-weight: 500;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .form-control::placeholder { color: #334155; }
+        .form-control option { background: #0d1421; }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--border-hover);
+            box-shadow: 0 0 0 3px rgba(56,189,248,0.08), var(--accent-glow);
+        }
+
+        /* file input */
+        .form-control[type="file"] {
+            padding: 8px 12px;
+            cursor: pointer;
+            color: var(--text-muted);
+        }
+
+        /* ── Buttons ── */
+        .btn {
+            padding: 9px 18px;
+            border-radius: 8px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.78rem; letter-spacing: 0.12em;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex; align-items: center; gap: 6px;
+            text-decoration: none; text-align: center;
+            border: 1px solid;
+        }
+
+        .btn-primary {
+            background: rgba(56,189,248,0.12);
+            border-color: rgba(56,189,248,0.35);
+            color: #e0f2fe;
+        }
+        .btn-primary:hover {
+            background: rgba(56,189,248,0.2);
+            box-shadow: var(--accent-glow);
+            transform: translateY(-1px);
+        }
+
+        .btn-success {
+            background: rgba(16,185,129,0.12);
+            border-color: rgba(16,185,129,0.35);
+            color: #d1fae5;
+        }
+        .btn-success:hover {
+            background: rgba(16,185,129,0.2);
+            box-shadow: 0 0 14px rgba(16,185,129,0.25);
+            transform: translateY(-1px);
+        }
+
+        .btn-warning {
+            background: rgba(245,158,11,0.12);
+            border-color: rgba(245,158,11,0.35);
+            color: #fef3c7;
+        }
+        .btn-warning:hover {
+            background: rgba(245,158,11,0.2);
+            box-shadow: 0 0 14px rgba(245,158,11,0.2);
+            transform: translateY(-1px);
+        }
+
+        .btn-danger {
+            background: rgba(220,38,38,0.12);
+            border-color: rgba(248,113,113,0.35);
+            color: #fca5a5;
+        }
+        .btn-danger:hover {
+            background: rgba(220,38,38,0.22);
+            box-shadow: 0 0 14px rgba(248,113,113,0.2);
+            transform: translateY(-1px);
+        }
+
+        .btn-sm {
+            padding: 5px 12px;
+            font-size: 0.7rem;
+            letter-spacing: 0.08em;
+        }
+
+        /* ── Table ── */
+        .table-container { overflow-x: auto; margin-top: 8px; }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .table th {
+            background: rgba(6,13,26,0.6);
+            padding: 10px 12px;
+            text-align: left;
+            font-size: 0.68rem; letter-spacing: 0.18em; text-transform: uppercase;
+            color: var(--text-muted);
+            font-weight: 500;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        .table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid rgba(96,165,250,0.07);
+            color: var(--text-primary);
+            font-size: 0.88rem;
+        }
+
+        .table tbody tr:hover td { background: rgba(56,189,248,0.03); }
+
+        /* ── Status badges ── */
+        .status-badge {
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.65rem; letter-spacing: 0.1em; text-transform: uppercase;
+        }
+
+        .status-active   { background: rgba(16,185,129,0.12); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+        .status-inactive { background: rgba(239,68,68,0.12);  color: var(--red);   border: 1px solid rgba(239,68,68,0.3); }
+
+        /* ── Template section titles ── */
+        .tpl-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase;
+            color: var(--text-accent);
+            margin-bottom: 12px;
+        }
+
+        .tpl-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+
+        /* ── Alert notifications ── */
+        .alert {
+            padding: 10px 18px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            border-left: 3px solid;
+            font-size: 0.88rem; letter-spacing: 0.03em;
+        }
+
+        .alert-success { background: rgba(16,185,129,0.1); border-color: var(--green); color: var(--green); }
+        .alert-error   { background: rgba(239,68,68,0.1);  border-color: var(--red);   color: var(--red); }
+        .alert-info    { background: rgba(56,189,248,0.08); border-color: var(--accent); color: var(--text-accent); }
+
+        /* ── Code block ── */
+        .code-block {
+            background: rgba(2,8,20,0.9);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.78rem; letter-spacing: 0.05em;
+            color: var(--green);
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        /* ── Loading ── */
+        .loading {
+            text-align: center;
+            padding: 24px;
+            color: var(--text-muted);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.78rem; letter-spacing: 0.15em;
+        }
+
+        .loading::after {
+            content: '';
+            display: inline-block;
+            width: 14px; height: 14px;
+            margin-left: 10px;
+            border: 2px solid rgba(56,189,248,0.2);
+            border-radius: 50%;
+            border-top-color: var(--accent);
+            animation: spin 0.8s linear infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── Modal ── */
+        .modal {
+            display: none;
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            overflow-y: auto;
+        }
+
+        .modal-content {
+            position: relative;
+            margin: 40px auto;
+            background: rgba(8,15,30,0.98);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.8);
+            width: 90%; max-width: 600px;
+            overflow: hidden;
+        }
+
+        .modal-content::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        }
+
+        .modal-content.modal-sm { max-width: 420px; }
+
+        .modal-footer {
+            display: flex; justify-content: flex-end; gap: 10px;
+            padding-top: 8px; margin-top: 8px;
+        }
+
+        /* ── Responsive ── */
+        @media (max-width: 768px) {
+            .grid-cols-2, .grid-cols-3 { grid-template-columns: 1fr; }
+            .header { flex-direction: column; gap: 10px; }
+            .nav-links { flex-wrap: wrap; justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <div class="header">
+        <div class="header-brand">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <polygon points="24,4 44,36 4,36" stroke="#38bdf8" stroke-width="2" fill="rgba(56,189,248,0.08)"/>
+                <polygon points="24,12 38,34 10,34" stroke="rgba(56,189,248,0.4)" stroke-width="1" fill="none"/>
+                <circle cx="24" cy="28" r="3" fill="#38bdf8" opacity="0.9"/>
+            </svg>
+            <div>
+                <div class="header-title">TREX WEB</div>
+                <div class="header-sub">管理主机</div>
+            </div>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('index') }}">返回终端</a>
+            <a href="{{ url_for('network_ports') }}">网口配置</a>
+            <a href="{{ url_for('trex_control') }}">TRex 控制</a>
+            <a href="{{ url_for('astf_editor') }}">ASTF 配置</a>
+            <a href="{{ url_for('trex_docs') }}">使用文档</a>
+            {% if session.get('username') and is_admin %}
+            <a href="{{ url_for('trex_admin') }}">任务管理</a>
+            {% endif %}
+            <a href="{{ url_for('iptables_management') }}">管理主机</a>
+            <div class="nav-divider"></div>
+            <a href="{{ url_for('change_password') }}">修改密码</a>
+            <a href="{{ url_for('logout') }}" class="nav-danger">退出登录</a>
+        </div>
+    </div>
+
+    <div class="container">
+
+        <div id="alert-container"></div>
+
+        <!-- 快速操作 -->
+        <div class="card">
+            <div class="card-header"><h2>快速操作</h2></div>
+            <div class="card-body">
+                <div class="grid grid-cols-3">
+                    <button class="btn btn-success" onclick="showAddRuleModal()">＋ 添加规则</button>
+                    <button class="btn btn-primary" onclick="refreshRules()">↻ 刷新规则</button>
+                    <button class="btn btn-warning" onclick="showBackupModal()">💾 备份规则</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 规则列表 -->
+        <div class="card">
+            <div class="card-header"><h2>当前 iptables 规则</h2></div>
+            <div class="card-body">
+                <div class="table-container">
+                    <table class="table" id="rules-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th><th>链</th><th>目标</th><th>协议</th>
+                                <th>源地址</th><th>目标地址</th><th>端口</th>
+                                <th>状态</th><th>描述</th><th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rules-tbody">
+                            <tr><td colspan="10" class="loading">正在加载规则</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 常用模板 -->
+        <div class="card">
+            <div class="card-header"><h2>常用规则模板</h2></div>
+            <div class="card-body">
+                <div class="grid grid-cols-2">
+                    <div>
+                        <div class="tpl-title">安全模板</div>
+                        <div class="tpl-btns">
+                            <button class="btn btn-primary btn-sm" onclick="applyTemplate('ssh_allow')">允许 SSH</button>
+                            <button class="btn btn-primary btn-sm" onclick="applyTemplate('web_allow')">允许 HTTP/HTTPS</button>
+                            <button class="btn btn-primary btn-sm" onclick="applyTemplate('ping_allow')">允许 PING</button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="tpl-title">服务模板</div>
+                        <div class="tpl-btns">
+                            <button class="btn btn-primary btn-sm" onclick="applyTemplate('ftp_allow')">允许 FTP</button>
+                            <button class="btn btn-primary btn-sm" onclick="applyTemplate('dns_allow')">允许 DNS</button>
+                            <button class="btn btn-primary btn-sm" onclick="applyTemplate('mysql_allow')">允许 MySQL</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加规则模态框 -->
+    <div id="addRuleModal" class="modal">
+        <div class="modal-content">
+            <div class="card-header"><h2>添加 iptables 规则</h2></div>
+            <div class="card-body">
+                <form id="addRuleForm">
+                    <div class="grid grid-cols-2">
+                        <div class="form-group">
+                            <label for="chain">链 (Chain)</label>
+                            <select id="chain" name="chain" class="form-control" required>
+                                <option value="INPUT">INPUT</option>
+                                <option value="OUTPUT">OUTPUT</option>
+                                <option value="FORWARD">FORWARD</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="target">目标 (Target)</label>
+                            <select id="target" name="target" class="form-control" required>
+                                <option value="ACCEPT">ACCEPT</option>
+                                <option value="DROP">DROP</option>
+                                <option value="REJECT">REJECT</option>
+                                <option value="LOG">LOG</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2">
+                        <div class="form-group">
+                            <label for="protocol">协议 (Protocol)</label>
+                            <select id="protocol" name="protocol" class="form-control">
+                                <option value="">任何协议</option>
+                                <option value="tcp">TCP</option>
+                                <option value="udp">UDP</option>
+                                <option value="icmp">ICMP</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="port">端口 (Port)</label>
+                            <input type="text" id="port" name="port" class="form-control" placeholder="如: 80, 443, 22:25">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2">
+                        <div class="form-group">
+                            <label for="source">源地址 (Source)</label>
+                            <input type="text" id="source" name="source" class="form-control" placeholder="如: 192.168.1.0/24, any">
+                        </div>
+                        <div class="form-group">
+                            <label for="destination">目标地址 (Destination)</label>
+                            <input type="text" id="destination" name="destination" class="form-control" placeholder="如: 10.0.0.1, any">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="description">描述</label>
+                        <input type="text" id="description" name="description" class="form-control" placeholder="规则描述">
+                    </div>
+                    <div class="form-group">
+                        <label>预览命令</label>
+                        <div id="command-preview" class="code-block">iptables -A INPUT -j ACCEPT</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-warning" onclick="closeModal('addRuleModal')">取消</button>
+                        <button type="submit" class="btn btn-success">添加规则</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑规则模态框 -->
+    <div id="editRuleModal" class="modal">
+        <div class="modal-content">
+            <div class="card-header"><h2>编辑 iptables 规则</h2></div>
+            <div class="card-body">
+                <form id="editRuleForm">
+                    <input type="hidden" id="edit_rule_id" name="rule_id">
+                    <div class="grid grid-cols-2">
+                        <div class="form-group">
+                            <label for="edit_chain">链 (Chain)</label>
+                            <select id="edit_chain" name="chain" class="form-control" required>
+                                <option value="INPUT">INPUT</option>
+                                <option value="OUTPUT">OUTPUT</option>
+                                <option value="FORWARD">FORWARD</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_target">目标 (Target)</label>
+                            <select id="edit_target" name="target" class="form-control" required>
+                                <option value="ACCEPT">ACCEPT</option>
+                                <option value="DROP">DROP</option>
+                                <option value="REJECT">REJECT</option>
+                                <option value="LOG">LOG</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2">
+                        <div class="form-group">
+                            <label for="edit_protocol">协议 (Protocol)</label>
+                            <select id="edit_protocol" name="protocol" class="form-control">
+                                <option value="">任何协议</option>
+                                <option value="tcp">TCP</option>
+                                <option value="udp">UDP</option>
+                                <option value="icmp">ICMP</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_port">端口 (Port)</label>
+                            <input type="text" id="edit_port" name="port" class="form-control" placeholder="如: 80, 443, 22:25">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2">
+                        <div class="form-group">
+                            <label for="edit_source">源地址 (Source)</label>
+                            <input type="text" id="edit_source" name="source" class="form-control" placeholder="如: 192.168.1.0/24, any">
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_destination">目标地址 (Destination)</label>
+                            <input type="text" id="edit_destination" name="destination" class="form-control" placeholder="如: 10.0.0.1, any">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_description">描述</label>
+                        <input type="text" id="edit_description" name="description" class="form-control" placeholder="规则描述">
+                    </div>
+                    <div class="form-group">
+                        <label>预览命令</label>
+                        <div id="edit-command-preview" class="code-block">iptables -A INPUT -j ACCEPT</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-warning" onclick="closeModal('editRuleModal')">取消</button>
+                        <button type="submit" class="btn btn-success">更新规则</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 备份模态框 -->
+    <div id="backupModal" class="modal">
+        <div class="modal-content modal-sm">
+            <div class="card-header"><h2>备份与恢复</h2></div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label>备份当前规则</label>
+                    <button class="btn btn-primary" onclick="backupRules()">生成备份文件</button>
+                </div>
+                <div class="form-group">
+                    <label for="backupFile">恢复规则</label>
+                    <input type="file" id="backupFile" class="form-control" accept=".json">
+                    <button class="btn btn-warning" onclick="restoreRules()" style="margin-top: 10px;">恢复规则</button>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-warning" onclick="closeModal('backupModal')">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除确认模态框 -->
+    <div id="deleteConfirmModal" class="modal">
+        <div class="modal-content modal-sm">
+            <div class="card-header"><h2>确认删除</h2></div>
+            <div class="card-body">
+                <p style="color:var(--text-primary);margin-bottom:14px;font-size:0.9rem;">确定要删除这条 iptables 规则吗？</p>
+                <p style="color:var(--red);font-size:0.82rem;margin-bottom:20px;letter-spacing:0.03em;">
+                    <strong>警告：</strong>此操作将同时从系统和数据库中删除规则，且无法撤销！
+                </p>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-warning" onclick="closeModal('deleteConfirmModal')">取消</button>
+                    <button type="button" class="btn btn-danger" onclick="confirmDeleteRule()">确认删除</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentRules = [];
+        let deleteRuleId = null;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            refreshRules();
+            setupFormListeners();
+        });
+
+        function isValidIPOrCIDR(input) {
+            const cidrPattern = /^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/;
+            if (!cidrPattern.test(input)) return false;
+            const parts = input.split('/');
+            const ipParts = parts[0].split('.');
+            for (let part of ipParts) {
+                const num = parseInt(part);
+                if (num < 0 || num > 255) return false;
+            }
+            if (parts[1]) {
+                const mask = parseInt(parts[1]);
+                if (mask < 0 || mask > 32) return false;
+            }
+            return true;
+        }
+
+        function setupFormListeners() {
+            const addForm = document.getElementById('addRuleForm');
+            addForm.querySelectorAll('input, select').forEach(input => {
+                input.addEventListener('change', updateCommandPreview);
+                input.addEventListener('input', updateCommandPreview);
+            });
+
+            const editForm = document.getElementById('editRuleForm');
+            editForm.querySelectorAll('input, select').forEach(input => {
+                input.addEventListener('change', updateEditCommandPreview);
+                input.addEventListener('input', updateEditCommandPreview);
+            });
+
+            addForm.addEventListener('submit', handleAddRule);
+            editForm.addEventListener('submit', handleEditRule);
+        }
+
+        function showAlert(message, type = 'info') {
+            const alertContainer = document.getElementById('alert-container');
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type}`;
+            alertDiv.textContent = message;
+            alertDiv.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-100%);z-index:1200;min-width:300px;max-width:500px;box-shadow:0 4px 20px rgba(0,0,0,0.8);transition:transform 0.3s ease-out;font-family:\'Share Tech Mono\',monospace;font-size:0.78rem;letter-spacing:0.05em;';
+            alertContainer.appendChild(alertDiv);
+            setTimeout(() => { alertDiv.style.transform = 'translateX(-50%) translateY(0)'; }, 10);
+            setTimeout(() => {
+                alertDiv.style.transform = 'translateX(-50%) translateY(-100%)';
+                setTimeout(() => alertDiv.remove(), 300);
+            }, 4700);
+        }
+
+        async function refreshRules() {
+            try {
+                const response = await fetch('/iptables/rules');
+                const data = await response.json();
+                if (data.success) {
+                    currentRules = data.rules;
+                    updateRulesTable(data.rules);
+                } else {
+                    showAlert(data.error || '获取规则失败', 'error');
+                }
+            } catch (error) {
+                showAlert('网络错误: ' + error.message, 'error');
+            }
+        }
+
+        function updateRulesTable(rules) {
+            const tbody = document.getElementById('rules-tbody');
+            if (rules.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--text-muted);font-family:'Share Tech Mono',monospace;font-size:0.78rem;letter-spacing:0.1em;padding:32px;">— 暂无规则 —</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = rules.map(rule => `
+                <tr>
+                    <td style="font-family:'Share Tech Mono',monospace;color:var(--text-muted);font-size:0.8rem;">${rule.id}</td>
+                    <td style="font-family:'Share Tech Mono',monospace;font-size:0.8rem;letter-spacing:0.05em;">${rule.chain}</td>
+                    <td style="font-family:'Share Tech Mono',monospace;font-size:0.8rem;">${rule.target}</td>
+                    <td style="color:var(--text-muted);font-size:0.85rem;">${rule.protocol || '任何'}</td>
+                    <td style="font-size:0.85rem;">${rule.source || '任何'}</td>
+                    <td style="font-size:0.85rem;">${rule.destination || '任何'}</td>
+                    <td style="font-family:'Share Tech Mono',monospace;font-size:0.8rem;">${rule.port || '任何'}</td>
+                    <td><span class="status-badge ${rule.is_active ? 'status-active' : 'status-inactive'}">${rule.is_active ? '激活' : '禁用'}</span></td>
+                    <td style="color:var(--text-muted);font-size:0.85rem;">${rule.description || '—'}</td>
+                    <td style="white-space:nowrap;">
+                        <button class="btn btn-warning btn-sm" onclick="editRule(${rule.id})" style="margin:2px;">编辑</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteRule(${rule.id})" style="margin:2px;">删除</button>
+                        <button class="btn btn-primary btn-sm" onclick="toggleRule(${rule.id}, ${!rule.is_active})" style="margin:2px;">
+                            ${rule.is_active ? '禁用' : '启用'}
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function showAddRuleModal() {
+            document.getElementById('addRuleModal').style.display = 'block';
+            updateCommandPreview();
+        }
+
+        function showBackupModal() {
+            document.getElementById('backupModal').style.display = 'block';
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+            if (modalId === 'addRuleModal') document.getElementById('addRuleForm').reset();
+        }
+
+        function updateCommandPreview() {
+            const formData = new FormData(document.getElementById('addRuleForm'));
+            document.getElementById('command-preview').textContent = buildIptablesCommand(formData);
+        }
+
+        function updateEditCommandPreview() {
+            const formData = new FormData(document.getElementById('editRuleForm'));
+            document.getElementById('edit-command-preview').textContent = buildIptablesCommand(formData);
+        }
+
+        function buildIptablesCommand(formData) {
+            let cmd = `iptables -A ${formData.get('chain')}`;
+            if (formData.get('protocol')) cmd += ` -p ${formData.get('protocol')}`;
+            if (formData.get('source') && formData.get('source') !== 'any') cmd += ` -s ${formData.get('source')}`;
+            if (formData.get('destination') && formData.get('destination') !== 'any') cmd += ` -d ${formData.get('destination')}`;
+            if (formData.get('port') && formData.get('protocol') && formData.get('protocol') !== 'icmp') cmd += ` --dport ${formData.get('port')}`;
+            cmd += ` -j ${formData.get('target')}`;
+            return cmd;
+        }
+
+        async function handleAddRule(event) {
+            event.preventDefault();
+            const formData = new FormData(event.target);
+            const port = formData.get('port');
+            const source = formData.get('source');
+            const destination = formData.get('destination');
+            const protocol = formData.get('protocol');
+
+            if (port && port.trim()) {
+                const portPattern = /^(\d+(-\d+)?)(,\d+(-\d+)?)*$/;
+                if (!portPattern.test(port) || port.split(',').some(p => { const r = p.split('-'); return r.some(n => parseInt(n) < 1 || parseInt(n) > 65535); })) {
+                    showAlert('端口格式错误，请输入1-65535范围内的端口号，如：80, 443, 22:25', 'error'); return;
+                }
+                if (!protocol || protocol === 'icmp') {
+                    showAlert('ICMP协议不支持端口设置，请清空端口字段或选择TCP/UDP协议', 'error'); return;
+                }
+            }
+
+            if (source && source.trim() && source !== 'any') {
+                if (!isValidIPOrCIDR(source)) { showAlert('源地址格式错误，请输入有效的IP地址或CIDR格式，如：192.168.1.1或192.168.1.0/24', 'error'); return; }
+            }
+            if (destination && destination.trim() && destination !== 'any') {
+                if (!isValidIPOrCIDR(destination)) { showAlert('目标地址格式错误，请输入有效的IP地址或CIDR格式，如：192.168.1.1或192.168.1.0/24', 'error'); return; }
+            }
+
+            const ruleData = {
+                chain: formData.get('chain'), target: formData.get('target'),
+                protocol: formData.get('protocol'), port: formData.get('port'),
+                source: formData.get('source'), destination: formData.get('destination'),
+                description: formData.get('description')
+            };
+
+            try {
+                const response = await fetch('/iptables/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(ruleData)
+                });
+                const data = await response.json();
+                if (data.success) { showAlert('规则添加成功', 'success'); closeModal('addRuleModal'); refreshRules(); }
+                else { showAlert(data.error || '添加规则失败', 'error'); }
+            } catch (error) { showAlert('网络错误: ' + error.message, 'error'); }
+        }
+
+        function editRule(ruleId) {
+            const rule = currentRules.find(r => r.id === ruleId);
+            if (!rule) return;
+            document.getElementById('edit_rule_id').value = rule.id;
+            document.getElementById('edit_chain').value = rule.chain;
+            document.getElementById('edit_target').value = rule.target;
+            document.getElementById('edit_protocol').value = rule.protocol || '';
+            document.getElementById('edit_port').value = rule.port || '';
+            document.getElementById('edit_source').value = rule.source || '';
+            document.getElementById('edit_destination').value = rule.destination || '';
+            document.getElementById('edit_description').value = rule.description || '';
+            updateEditCommandPreview();
+            document.getElementById('editRuleModal').style.display = 'block';
+        }
+
+        async function handleEditRule(event) {
+            event.preventDefault();
+            const formData = new FormData(event.target);
+            const port = formData.get('port');
+            const source = formData.get('source');
+            const destination = formData.get('destination');
+            const protocol = formData.get('protocol');
+
+            if (port && port.trim()) {
+                const portPattern = /^(\d+(-\d+)?)(,\d+(-\d+)?)*$/;
+                if (!portPattern.test(port) || port.split(',').some(p => { const r = p.split('-'); return r.some(n => parseInt(n) < 1 || parseInt(n) > 65535); })) {
+                    showAlert('端口格式错误，请输入1-65535范围内的端口号，如：80, 443, 22:25', 'error'); return;
+                }
+                if (!protocol || protocol === 'icmp') {
+                    showAlert('ICMP协议不支持端口设置，请清空端口字段或选择TCP/UDP协议', 'error'); return;
+                }
+            }
+            if (source && source.trim() && source !== 'any') {
+                if (!isValidIPOrCIDR(source)) { showAlert('源地址格式错误，请输入有效的IP地址或CIDR格式，如：192.168.1.1或192.168.1.0/24', 'error'); return; }
+            }
+            if (destination && destination.trim() && destination !== 'any') {
+                if (!isValidIPOrCIDR(destination)) { showAlert('目标地址格式错误，请输入有效的IP地址或CIDR格式，如：192.168.1.1或192.168.1.0/24', 'error'); return; }
+            }
+
+            const ruleData = {
+                rule_id: formData.get('rule_id'), chain: formData.get('chain'),
+                target: formData.get('target'), protocol: formData.get('protocol'),
+                port: formData.get('port'), source: formData.get('source'),
+                destination: formData.get('destination'), description: formData.get('description')
+            };
+
+            try {
+                const response = await fetch('/iptables/edit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(ruleData)
+                });
+                const data = await response.json();
+                if (data.success) { showAlert('规则更新成功', 'success'); closeModal('editRuleModal'); refreshRules(); }
+                else { showAlert(data.error || '更新规则失败', 'error'); }
+            } catch (error) { showAlert('网络错误: ' + error.message, 'error'); }
+        }
+
+        function deleteRule(ruleId) {
+            deleteRuleId = ruleId;
+            document.getElementById('deleteConfirmModal').style.display = 'block';
+        }
+
+        async function confirmDeleteRule() {
+            if (!deleteRuleId) return;
+            try {
+                const response = await fetch('/iptables/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ rule_id: deleteRuleId })
+                });
+                const data = await response.json();
+                if (data.success) { showAlert('规则删除成功', 'success'); refreshRules(); }
+                else { showAlert(data.error || '删除规则失败', 'error'); }
+            } catch (error) { showAlert('网络错误: ' + error.message, 'error'); }
+            finally { closeModal('deleteConfirmModal'); deleteRuleId = null; }
+        }
+
+        async function toggleRule(ruleId, enable) {
+            try {
+                const response = await fetch('/iptables/toggle', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ rule_id: ruleId, enable: enable })
+                });
+                const data = await response.json();
+                if (data.success) { showAlert(`规则已${enable ? '启用' : '禁用'}`, 'success'); refreshRules(); }
+                else { showAlert(data.error || '操作失败', 'error'); }
+            } catch (error) { showAlert('网络错误: ' + error.message, 'error'); }
+        }
+
+        async function applyTemplate(templateName) {
+            if (!confirm(`确定要应用 ${templateName} 模板吗？`)) return;
+            try {
+                const response = await fetch('/iptables/template', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ template: templateName })
+                });
+                const data = await response.json();
+                if (data.success) { showAlert('模板应用成功', 'success'); refreshRules(); }
+                else { showAlert(data.error || '模板应用失败', 'error'); }
+            } catch (error) { showAlert('网络错误: ' + error.message, 'error'); }
+        }
+
+        async function backupRules() {
+            try {
+                const response = await fetch('/iptables/backup');
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `iptables_backup_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.json`;
+                document.body.appendChild(a); a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+                showAlert('备份文件已下载', 'success');
+            } catch (error) { showAlert('备份失败: ' + error.message, 'error'); }
+        }
+
+        async function restoreRules() {
+            const fileInput = document.getElementById('backupFile');
+            if (!fileInput.files[0]) { showAlert('请选择备份文件', 'error'); return; }
+            if (!confirm('恢复规则将覆盖当前所有规则，确定继续吗？')) return;
+
+            const formData = new FormData();
+            formData.append('backup_file', fileInput.files[0]);
+
+            try {
+                const response = await fetch('/iptables/restore', { method: 'POST', body: formData });
+                const data = await response.json();
+                if (data.success) { showAlert('规则恢复成功', 'success'); closeModal('backupModal'); refreshRules(); }
+                else { showAlert(data.error || '恢复失败', 'error'); }
+            } catch (error) { showAlert('网络错误: ' + error.message, 'error'); }
+        }
+
+        window.addEventListener('click', function(event) {
+            document.querySelectorAll('.modal').forEach(modal => {
+                if (event.target === modal) modal.style.display = 'none';
+            });
+        });
+    </script>
+</body>
+</html>

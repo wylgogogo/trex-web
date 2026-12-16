@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务管理 · TREX WEB</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #38bdf8;
+            --accent-glow: 0 0 16px rgba(56,189,248,0.3);
+            --bg-base: #020814;
+            --bg-panel: rgba(10, 18, 35, 0.9);
+            --bg-input: rgba(6, 13, 26, 0.8);
+            --border: rgba(96, 165, 250, 0.18);
+            --border-hover: rgba(56,189,248,0.45);
+            --text-primary: #e2e8f0;
+            --text-muted: #64748b;
+            --text-accent: #7dd3fc;
+            --green: #10b981;
+            --red: #f87171;
+            --amber: #f59e0b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body {
+            min-height: 100vh;
+            background: var(--bg-base);
+            font-family: 'Rajdhani', sans-serif;
+            color: var(--text-primary);
+        }
+
+        body::before {
+            content: '';
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+            background:
+                radial-gradient(ellipse 70% 50% at 15% 15%, rgba(56,189,248,0.04) 0%, transparent 60%),
+                radial-gradient(ellipse 50% 40% at 85% 85%, rgba(14,165,233,0.05) 0%, transparent 60%);
+        }
+
+        body::after {
+            content: '';
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px);
+        }
+
+        /* ── Header ── */
+        .header {
+            position: relative; z-index: 10;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 20px;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(16px);
+        }
+
+        .header::after {
+            content: '';
+            position: absolute; bottom: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        }
+
+        .header-brand { display: flex; align-items: center; gap: 12px; }
+
+        .header-brand svg {
+            width: 28px; height: 28px;
+            filter: drop-shadow(0 0 6px rgba(56,189,248,0.5));
+        }
+
+        .header-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1rem; letter-spacing: 0.2em;
+            color: #f1f5f9;
+            text-shadow: 0 0 12px rgba(56,189,248,0.3);
+        }
+
+        .header-sub {
+            font-size: 0.7rem; letter-spacing: 0.15em;
+            color: var(--accent); opacity: 0.75; margin-top: 2px;
+        }
+
+        .nav-links { display: flex; align-items: center; gap: 4px; }
+
+        .nav-links a {
+            color: var(--text-muted); text-decoration: none;
+            font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase;
+            padding: 5px 12px; border-radius: 6px; border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .nav-links a:hover {
+            color: var(--accent);
+            border-color: rgba(56,189,248,0.25);
+            background: rgba(56,189,248,0.06);
+        }
+
+        .nav-links a.nav-danger { color: rgba(248,113,113,0.7); }
+        .nav-links a.nav-danger:hover {
+            color: #fca5a5;
+            border-color: rgba(248,113,113,0.25);
+            background: rgba(248,113,113,0.06);
+        }
+
+        .nav-divider { width: 1px; height: 16px; background: var(--border); margin: 0 4px; }
+
+        /* ── Container ── */
+        .container {
+            position: relative; z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px 20px;
+        }
+
+        /* ── Stats bar ── */
+        .stats-bar {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            flex: 1;
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            backdrop-filter: blur(16px);
+            position: relative; overflow: hidden;
+            transition: border-color 0.3s;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(56,189,248,0.4), transparent);
+        }
+
+        .stat-card:hover { border-color: var(--border-hover); }
+
+        .stat-number {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 2rem;
+            color: var(--green);
+            margin-bottom: 6px;
+            transition: transform 0.15s;
+            text-shadow: 0 0 16px rgba(16,185,129,0.4);
+        }
+
+        .stat-label {
+            font-size: 0.72rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        /* ── Tasks panel ── */
+        .tasks-panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 24px;
+            backdrop-filter: blur(16px);
+            position: relative; overflow: hidden;
+        }
+
+        .tasks-panel::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        }
+
+        .panel-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.88rem; letter-spacing: 0.2em; text-transform: uppercase;
+            color: var(--text-accent);
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        /* ── Controls ── */
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .filter-group label {
+            font-size: 0.72rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .filter-select, .page-size-select {
+            background: var(--bg-input);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 7px 12px;
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: border-color 0.2s;
+            outline: none;
+        }
+
+        .filter-select:hover, .page-size-select:hover { border-color: var(--border-hover); }
+        .filter-select:focus, .page-size-select:focus {
+            border-color: var(--border-hover);
+            box-shadow: 0 0 0 2px rgba(56,189,248,0.08);
+        }
+
+        .filter-select option, .page-size-select option { background: #0d1421; }
+
+        /* ── Buttons ── */
+        .btn {
+            padding: 8px 20px;
+            border: 1px solid var(--border-hover);
+            border-radius: 8px;
+            background: linear-gradient(135deg, rgba(56,189,248,0.15), rgba(14,165,233,0.25));
+            color: #e0f2fe;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.78rem; letter-spacing: 0.15em;
+            cursor: pointer;
+            transition: all 0.25s;
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+
+        .btn:hover {
+            box-shadow: var(--accent-glow);
+            transform: translateY(-1px);
+        }
+
+        .btn:disabled {
+            background: rgba(30,40,60,0.5);
+            border-color: var(--border);
+            color: var(--text-muted);
+            cursor: not-allowed; transform: none; box-shadow: none;
+        }
+
+        .btn-danger {
+            border-color: rgba(248,113,113,0.4);
+            background: linear-gradient(135deg, rgba(220,38,38,0.15), rgba(185,28,28,0.25));
+            color: #fca5a5;
+        }
+
+        .btn-danger:hover {
+            box-shadow: 0 0 16px rgba(248,113,113,0.25);
+        }
+
+        /* ── Table ── */
+        .tasks-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .tasks-table th,
+        .tasks-table td {
+            padding: 11px 14px;
+            text-align: left;
+            border-bottom: 1px solid rgba(96,165,250,0.08);
+            font-size: 0.88rem;
+        }
+
+        .tasks-table th {
+            background: rgba(6,13,26,0.6);
+            color: var(--text-muted);
+            font-size: 0.7rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            font-weight: 500;
+        }
+
+        .tasks-table tbody tr {
+            transition: background 0.2s;
+        }
+
+        .tasks-table tbody tr.updating { opacity: 0.7; }
+
+        .tasks-table tr:hover td { background: rgba(56,189,248,0.03); }
+
+        .tasks-table td strong { color: var(--text-accent); }
+
+        /* ── Badges ── */
+        .status-badge {
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.68rem; letter-spacing: 0.1em;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .badge-running  { background: rgba(16,185,129,0.12); color: var(--green);  border: 1px solid rgba(16,185,129,0.3); }
+        .badge-completed{ background: rgba(107,114,128,0.12); color: #9ca3af;      border: 1px solid rgba(107,114,128,0.3); }
+        .badge-stopped  { background: rgba(245,158,11,0.12);  color: var(--amber); border: 1px solid rgba(245,158,11,0.3); }
+
+        /* ── Progress ── */
+        .progress-bar {
+            width: 100px; height: 4px;
+            background: rgba(56,189,248,0.08);
+            border-radius: 4px; overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--green), #059669);
+            transition: width 0.3s ease;
+        }
+
+        /* ── Action button ── */
+        .action-btn {
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.7rem; letter-spacing: 0.08em;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid rgba(248,113,113,0.35);
+            background: rgba(220,38,38,0.1);
+            color: var(--red);
+        }
+
+        .action-btn:hover {
+            background: rgba(220,38,38,0.2);
+            box-shadow: 0 0 8px rgba(248,113,113,0.2);
+        }
+
+        /* ── Pagination ── */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+            margin-top: 20px;
+            padding: 16px 0 4px;
+            flex-wrap: wrap;
+        }
+
+        .pagination-info {
+            font-family: 'Share Tech Mono', monospace;
+            color: var(--text-muted);
+            font-size: 0.72rem;
+            letter-spacing: 0.08em;
+            margin-right: 12px;
+        }
+
+        .pagination-btn {
+            background: var(--bg-input);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.72rem; letter-spacing: 0.05em;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .pagination-btn:hover:not(:disabled) {
+            border-color: var(--border-hover);
+            color: var(--accent);
+        }
+
+        .pagination-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+        .pagination-btn.active {
+            background: rgba(56,189,248,0.15);
+            border-color: var(--border-hover);
+            color: var(--accent);
+        }
+
+        .page-numbers { display: flex; gap: 4px; }
+
+        /* ── Messages ── */
+        #message-area { margin-bottom: 12px; }
+
+        .message {
+            padding: 10px 16px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            text-align: center;
+            font-size: 0.85rem; letter-spacing: 0.04em;
+        }
+
+        .message.success { background: rgba(16,185,129,0.1); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+        .message.error   { background: rgba(239,68,68,0.1);  color: var(--red);   border: 1px solid rgba(239,68,68,0.3); }
+
+        /* ── Loading ── */
+        .loading {
+            display: inline-block;
+            width: 14px; height: 14px;
+            border: 2px solid rgba(56,189,248,0.15);
+            border-radius: 50%;
+            border-top-color: var(--accent);
+            animation: spin 0.8s linear infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .no-data {
+            text-align: center;
+            padding: 48px;
+            color: var(--text-muted);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.78rem; letter-spacing: 0.15em;
+            opacity: 0.6;
+        }
+
+        /* ── Modal ── */
+        .modal-overlay {
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(4px);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 1000;
+            opacity: 0; visibility: hidden;
+            transition: all 0.25s;
+        }
+
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+
+        .modal-content {
+            background: rgba(10,18,35,0.98);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 32px;
+            max-width: 460px; width: 90%;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.8);
+            transform: scale(0.9);
+            transition: transform 0.25s;
+            position: relative; overflow: hidden;
+        }
+
+        .modal-content::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(248,113,113,0.6), transparent);
+        }
+
+        .modal-overlay.active .modal-content { transform: scale(1); }
+
+        .modal-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.9rem; letter-spacing: 0.2em;
+            color: var(--red);
+            text-align: center; margin-bottom: 14px;
+        }
+
+        .modal-message {
+            color: var(--text-muted);
+            font-size: 0.88rem; line-height: 1.6;
+            text-align: center; margin-bottom: 28px;
+            letter-spacing: 0.03em;
+        }
+
+        .modal-actions {
+            display: flex; gap: 12px; justify-content: center;
+        }
+
+        .modal-btn {
+            padding: 9px 24px;
+            border-radius: 8px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.78rem; letter-spacing: 0.12em;
+            cursor: pointer; transition: all 0.2s; border: 1px solid;
+        }
+
+        .modal-btn-cancel {
+            background: transparent;
+            border-color: var(--border);
+            color: var(--text-muted);
+        }
+        .modal-btn-cancel:hover { border-color: var(--border-hover); color: var(--text-accent); }
+
+        .modal-btn-confirm {
+            background: rgba(220,38,38,0.15);
+            border-color: rgba(248,113,113,0.4);
+            color: #fca5a5;
+        }
+        .modal-btn-confirm:hover { background: rgba(220,38,38,0.25); box-shadow: 0 0 14px rgba(248,113,113,0.2); }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <div class="header">
+        <div class="header-brand">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <polygon points="24,4 44,36 4,36" stroke="#38bdf8" stroke-width="2" fill="rgba(56,189,248,0.08)"/>
+                <polygon points="24,12 38,34 10,34" stroke="rgba(56,189,248,0.4)" stroke-width="1" fill="none"/>
+                <circle cx="24" cy="28" r="3" fill="#38bdf8" opacity="0.9"/>
+            </svg>
+            <div>
+                <div class="header-title">TREX WEB</div>
+                <div class="header-sub">任务管理</div>
+            </div>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('index') }}">返回终端</a>
+            <a href="{{ url_for('network_ports') }}">网口配置</a>
+            <a href="{{ url_for('trex_control') }}">TRex 控制</a>
+            <a href="{{ url_for('astf_editor') }}">ASTF 配置</a>
+            <a href="{{ url_for('trex_docs') }}">使用文档</a>
+            <a href="{{ url_for('trex_admin') }}">任务管理</a>
+            <a href="{{ url_for('iptables_management') }}">管理主机</a>
+            <div class="nav-divider"></div>
+            <a href="{{ url_for('change_password') }}">修改密码</a>
+            <a href="{{ url_for('logout') }}" class="nav-danger">退出登录</a>
+        </div>
+    </div>
+
+    <div class="container">
+
+        <!-- Stats -->
+        <div class="stats-bar">
+            <div class="stat-card">
+                <div class="stat-number" id="total-tasks">0</div>
+                <div class="stat-label">总任务数</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="running-tasks">0</div>
+                <div class="stat-label">运行中</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="active-users">0</div>
+                <div class="stat-label">活跃用户</div>
+            </div>
+        </div>
+
+        <!-- Tasks panel -->
+        <div class="tasks-panel">
+            <div class="panel-title">— 所有用户任务 —</div>
+
+            <div id="message-area"></div>
+
+            <div class="controls">
+                <div class="filter-group">
+                    <label for="status-filter">状态筛选</label>
+                    <select id="status-filter" class="filter-select" onchange="onFilterChange()">
+                        <option value="all">全部</option>
+                        <option value="running">运行中</option>
+                        <option value="completed">已完成</option>
+                        <option value="stopped">已停止</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="page-size-select">每页显示</label>
+                    <select id="page-size-select" class="page-size-select" onchange="onPageSizeChange()">
+                        <option value="10">10 条</option>
+                        <option value="20">20 条</option>
+                        <option value="50">50 条</option>
+                        <option value="100">100 条</option>
+                    </select>
+                </div>
+                <button class="btn" onclick="manualRefresh()">
+                    <span id="refresh-text">刷新任务</span>
+                    <span id="refresh-spinner" style="display:none;" class="loading"></span>
+                </button>
+            </div>
+
+            <div id="tasks-container">
+                <div class="no-data">加载中...</div>
+            </div>
+
+            <!-- 分页 -->
+            <div class="pagination" id="pagination-controls" style="display: none;">
+                <span class="pagination-info" id="pagination-info"></span>
+                <button class="pagination-btn" id="first-page-btn" onclick="goToPage(1)">首页</button>
+                <button class="pagination-btn" id="prev-page-btn" onclick="goToPrevPage()">上一页</button>
+                <div class="page-numbers" id="page-numbers"></div>
+                <button class="pagination-btn" id="next-page-btn" onclick="goToNextPage()">下一页</button>
+                <button class="pagination-btn" id="last-page-btn" onclick="goToLastPage()">末页</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 确认弹框 -->
+    <div id="confirm-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-title">⚠ 确认操作</div>
+            <div class="modal-message" id="modal-message"></div>
+            <div class="modal-actions">
+                <button class="modal-btn modal-btn-cancel" onclick="hideConfirmModal()">取消</button>
+                <button class="modal-btn modal-btn-confirm" id="modal-confirm-btn">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentTasks = [];
+        let tasksTimer = null;
+        let currentPage = 1;
+        let totalPages = 1;
+        let pageSize = 10;
+        let statusFilter = 'all';
+        let totalCount = 0;
+        let isManualRefresh = false;
+
+        async function initAdminPage() {
+            await refreshTasks(true);
+            startTasksTimer();
+        }
+
+        async function refreshTasks(isInitial = false) {
+            const refreshBtn = document.querySelector('.controls .btn');
+            const refreshText = document.getElementById('refresh-text');
+            const refreshSpinner = document.getElementById('refresh-spinner');
+
+            try {
+                if (isManualRefresh) {
+                    refreshText.style.display = 'none';
+                    refreshSpinner.style.display = 'inline-block';
+                    refreshBtn.disabled = true;
+                }
+
+                const response = await fetch(`/trex/admin/tasks?page=${currentPage}&page_size=${pageSize}&status=${statusFilter}`);
+                const data = await response.json();
+
+                if (!data.success) {
+                    if (isManualRefresh) showMessage('error', data.error || '获取任务失败');
+                    return;
+                }
+
+                const oldTotalCount = totalCount;
+                totalPages = data.total_pages || 1;
+                totalCount = data.total_count || 0;
+                currentPage = data.current_page || 1;
+
+                const needsFullRender = isInitial ||
+                    currentTasks.length !== data.tasks.length ||
+                    oldTotalCount !== totalCount ||
+                    hasStructuralChanges(currentTasks, data.tasks);
+
+                if (needsFullRender) {
+                    currentTasks = data.tasks;
+                    renderTasksTable(data.tasks);
+                } else {
+                    updateExistingTasks(data.tasks);
+                    currentTasks = data.tasks;
+                }
+
+                updateStatsSmooth(data.tasks, data.running_count);
+                updatePaginationControls();
+
+            } catch (error) {
+                if (isManualRefresh) showMessage('error', '网络错误: ' + error.message);
+            } finally {
+                if (isManualRefresh) {
+                    refreshText.style.display = 'inline';
+                    refreshSpinner.style.display = 'none';
+                    refreshBtn.disabled = false;
+                    isManualRefresh = false;
+                }
+            }
+        }
+
+        function hasStructuralChanges(oldTasks, newTasks) {
+            if (oldTasks.length !== newTasks.length) return true;
+            for (let i = 0; i < oldTasks.length; i++) {
+                if (oldTasks[i].id !== newTasks[i].id || oldTasks[i].username !== newTasks[i].username) return true;
+            }
+            return false;
+        }
+
+        function renderTasksTable(tasks) {
+            const container = document.getElementById('tasks-container');
+            if (!tasks || tasks.length === 0) {
+                container.innerHTML = '<div class="no-data">— 暂无任务记录 —</div>';
+                document.getElementById('pagination-controls').style.display = 'none';
+                return;
+            }
+
+            container.innerHTML = `
+                <table class="tasks-table">
+                    <thead>
+                        <tr>
+                            <th>用户</th>
+                            <th>模式</th>
+                            <th>配置文件</th>
+                            <th>状态</th>
+                            <th>进度</th>
+                            <th>开始时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tasks-tbody">
+                        ${tasks.map(task => renderTaskRow(task)).join('')}
+                    </tbody>
+                </table>
+            `;
+
+            document.getElementById('pagination-controls').style.display = 'flex';
+        }
+
+        function updateExistingTasks(tasks) {
+            const tbody = document.getElementById('tasks-tbody');
+            if (!tbody) return;
+            tasks.forEach((task, index) => {
+                const row = tbody.children[index];
+                if (!row) return;
+                const oldTask = currentTasks[index];
+                if (oldTask.status !== task.status) updateTaskStatus(row, task);
+                if (task.status === 'running') updateTaskProgress(row, task);
+            });
+        }
+
+        function updateTaskStatus(row, task) {
+            const statusCell = row.cells[3];
+            const progressCell = row.cells[4];
+            const actionCell = row.cells[6];
+
+            const statusClass = task.status === 'running' ? 'badge-running' :
+                              task.status === 'completed' ? 'badge-completed' : 'badge-stopped';
+            const statusText = task.status === 'running' ? '运行中' :
+                              task.status === 'completed' ? '已完成' : '已停止';
+
+            statusCell.innerHTML = `<span class="status-badge ${statusClass}">${statusText}</span>`;
+
+            if (task.status === 'running') {
+                const now = new Date();
+                const startTime = new Date(task.start_time);
+                const elapsed = Math.floor((now - startTime) / 1000);
+                const progress = Math.min(100, (elapsed / task.duration) * 100);
+                progressCell.innerHTML = `<div class="progress-bar"><div class="progress-fill" style="width: ${progress}%"></div></div>`;
+                actionCell.innerHTML = `<button class="action-btn btn-danger" onclick="stopTask(${task.id}, '${task.username}')">停止任务</button>`;
+            } else {
+                progressCell.innerHTML = `<span style="color:var(--text-muted);font-size:0.78rem;font-family:'Share Tech Mono',monospace;">${statusText}</span>`;
+                actionCell.innerHTML = `<span style="color:var(--text-muted);">—</span>`;
+            }
+        }
+
+        function updateTaskProgress(row, task) {
+            const progressFill = row.cells[4].querySelector('.progress-fill');
+            if (progressFill) {
+                const now = new Date();
+                const startTime = new Date(task.start_time);
+                const elapsed = Math.floor((now - startTime) / 1000);
+                const progress = Math.min(100, (elapsed / task.duration) * 100);
+                progressFill.style.width = `${progress}%`;
+            }
+        }
+
+        function renderTaskRow(task) {
+            const now = new Date();
+            const startTime = new Date(task.start_time);
+            const elapsed = Math.floor((now - startTime) / 1000);
+            const progress = task.status === 'running' ?
+                Math.min(100, (elapsed / task.duration) * 100) :
+                (task.status === 'completed' ? 100 : 0);
+
+            const statusClass = task.status === 'running' ? 'badge-running' :
+                              task.status === 'completed' ? 'badge-completed' : 'badge-stopped';
+            const statusText = task.status === 'running' ? '运行中' :
+                              task.status === 'completed' ? '已完成' : '已停止';
+
+            const progressBar = task.status === 'running' ?
+                `<div class="progress-bar"><div class="progress-fill" style="width: ${progress}%"></div></div>` :
+                `<span style="color:var(--text-muted);font-size:0.78rem;font-family:'Share Tech Mono',monospace;">${statusText}</span>`;
+
+            const actionButton = task.status === 'running' ?
+                `<button class="action-btn btn-danger" onclick="stopTask(${task.id}, '${task.username}')">停止任务</button>` :
+                `<span style="color:var(--text-muted);">—</span>`;
+
+            return `
+                <tr data-task-id="${task.id}">
+                    <td><strong>${task.username}</strong></td>
+                    <td style="font-family:'Share Tech Mono',monospace;font-size:0.8rem;letter-spacing:0.08em;">${task.mode.toUpperCase()}</td>
+                    <td style="color:var(--text-muted);font-size:0.85rem;">${task.config_file}</td>
+                    <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                    <td>${progressBar}</td>
+                    <td style="color:var(--text-muted);font-size:0.82rem;">${formatTime(startTime)}</td>
+                    <td>${actionButton}</td>
+                </tr>
+            `;
+        }
+
+        function updatePaginationControls() {
+            const paginationInfo = document.getElementById('pagination-info');
+            const pageNumbers = document.getElementById('page-numbers');
+
+            const startItem = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+            const endItem = Math.min(currentPage * pageSize, totalCount);
+            paginationInfo.textContent = `${startItem}-${endItem} / ${totalCount} 条`;
+
+            document.getElementById('first-page-btn').disabled = currentPage === 1;
+            document.getElementById('prev-page-btn').disabled = currentPage === 1;
+            document.getElementById('next-page-btn').disabled = currentPage === totalPages;
+            document.getElementById('last-page-btn').disabled = currentPage === totalPages;
+            pageNumbers.innerHTML = generatePageNumbers();
+        }
+
+        function generatePageNumbers() {
+            let html = '';
+            const maxButtons = 5;
+            let startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2));
+            let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+            if (endPage - startPage < maxButtons - 1) startPage = Math.max(1, endPage - maxButtons + 1);
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<button class="pagination-btn ${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+            }
+            return html;
+        }
+
+        function manualRefresh() { isManualRefresh = true; refreshTasks(); }
+
+        function goToPage(page) {
+            if (page < 1 || page > totalPages || page === currentPage) return;
+            currentPage = page; isManualRefresh = true; refreshTasks();
+        }
+
+        function goToPrevPage() {
+            if (currentPage > 1) { currentPage--; isManualRefresh = true; refreshTasks(); }
+        }
+
+        function goToNextPage() {
+            if (currentPage < totalPages) { currentPage++; isManualRefresh = true; refreshTasks(); }
+        }
+
+        function goToLastPage() {
+            if (currentPage !== totalPages) { currentPage = totalPages; isManualRefresh = true; refreshTasks(); }
+        }
+
+        function onFilterChange() {
+            statusFilter = document.getElementById('status-filter').value;
+            currentPage = 1; isManualRefresh = true; refreshTasks();
+        }
+
+        function onPageSizeChange() {
+            pageSize = parseInt(document.getElementById('page-size-select').value);
+            currentPage = 1; isManualRefresh = true; refreshTasks();
+        }
+
+        function updateStatsSmooth(tasks, runningCount) {
+            updateStatNumber('total-tasks', totalCount);
+            updateStatNumber('running-tasks', runningCount);
+            const activeUsers = new Set(tasks.filter(t => t.status === 'running').map(t => t.username)).size;
+            updateStatNumber('active-users', activeUsers);
+        }
+
+        function updateStatNumber(elementId, newValue) {
+            const element = document.getElementById(elementId);
+            if (element.textContent !== newValue.toString()) {
+                element.style.transform = 'scale(1.1)';
+                element.textContent = newValue;
+                setTimeout(() => { element.style.transform = 'scale(1)'; }, 150);
+            }
+        }
+
+        async function stopTask(taskId, username) {
+            showConfirmModal(`确定要停止用户 ${username} 的任务吗？`, async () => {
+                try {
+                    const response = await fetch('/trex/admin/stop', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ task_id: taskId })
+                    });
+                    const result = await response.json();
+                    if (result.success) {
+                        showMessage('success', result.message);
+                        setTimeout(() => { isManualRefresh = false; refreshTasks(); }, 300);
+                    } else {
+                        showMessage('error', result.error || '停止失败');
+                    }
+                } catch (error) {
+                    showMessage('error', '网络错误: ' + error.message);
+                }
+            });
+        }
+
+        function showMessage(type, message) {
+            const messageArea = document.getElementById('message-area');
+            messageArea.innerHTML = `<div class="message ${type}">${message}</div>`;
+            setTimeout(() => { messageArea.innerHTML = ''; }, 5000);
+        }
+
+        function showConfirmModal(message, onConfirm) {
+            document.getElementById('modal-message').textContent = message;
+            document.getElementById('modal-confirm-btn').onclick = () => { hideConfirmModal(); onConfirm(); };
+            document.getElementById('confirm-modal').classList.add('active');
+        }
+
+        function hideConfirmModal() {
+            document.getElementById('confirm-modal').classList.remove('active');
+        }
+
+        function formatTime(date) { return date.toLocaleString('zh-CN'); }
+
+        function startTasksTimer() { stopTasksTimer(); tasksTimer = setInterval(refreshTasks, 3000); }
+        function stopTasksTimer() { if (tasksTimer) { clearInterval(tasksTimer); tasksTimer = null; } }
+
+        document.getElementById('confirm-modal').addEventListener('click', function(e) {
+            if (e.target === this) hideConfirmModal();
+        });
+
+        window.addEventListener('beforeunload', stopTasksTimer);
+
+        initAdminPage();
+    </script>
+</body>
+</html>

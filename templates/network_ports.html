@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>网口配置 · TREX WEB</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #38bdf8;
+            --accent-glow: 0 0 16px rgba(56,189,248,0.3);
+            --bg-base: #020814;
+            --bg-panel: rgba(10, 18, 35, 0.9);
+            --bg-input: rgba(6, 13, 26, 0.8);
+            --border: rgba(96, 165, 250, 0.18);
+            --border-hover: rgba(56,189,248,0.45);
+            --text-primary: #e2e8f0;
+            --text-muted: #64748b;
+            --text-accent: #7dd3fc;
+            --green: #10b981;
+            --red: #f87171;
+            --amber: #f59e0b;
+            --purple: #a78bfa;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body {
+            min-height: 100vh;
+            background: var(--bg-base);
+            font-family: 'Rajdhani', sans-serif;
+            color: var(--text-primary);
+        }
+
+        body::before {
+            content: '';
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+            background:
+                radial-gradient(ellipse 70% 50% at 15% 15%, rgba(56,189,248,0.04) 0%, transparent 60%),
+                radial-gradient(ellipse 50% 40% at 85% 85%, rgba(14,165,233,0.05) 0%, transparent 60%);
+        }
+
+        body::after {
+            content: '';
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px);
+        }
+
+        /* ── Header ── */
+        .header {
+            position: relative; z-index: 10;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(16px);
+        }
+
+        .header::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        }
+
+        .header-brand { display: flex; align-items: center; gap: 12px; }
+
+        .header-brand svg {
+            width: 28px; height: 28px;
+            filter: drop-shadow(0 0 6px rgba(56,189,248,0.5));
+        }
+
+        .header-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1rem; letter-spacing: 0.2em;
+            color: #f1f5f9;
+            text-shadow: 0 0 12px rgba(56,189,248,0.3);
+        }
+
+        .header-sub {
+            font-size: 0.7rem; letter-spacing: 0.15em;
+            color: var(--accent); opacity: 0.75; margin-top: 2px;
+        }
+
+        .nav-links { display: flex; align-items: center; gap: 4px; }
+
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase;
+            padding: 5px 12px; border-radius: 6px; border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .nav-links a:hover {
+            color: var(--accent);
+            border-color: rgba(56,189,248,0.25);
+            background: rgba(56,189,248,0.06);
+        }
+
+        .nav-links a.nav-danger { color: rgba(248,113,113,0.7); }
+        .nav-links a.nav-danger:hover {
+            color: #fca5a5;
+            border-color: rgba(248,113,113,0.25);
+            background: rgba(248,113,113,0.06);
+        }
+
+        .nav-divider { width: 1px; height: 16px; background: var(--border); margin: 0 4px; }
+
+        /* ── Container ── */
+        .container {
+            position: relative; z-index: 1;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px 20px;
+        }
+
+        .section-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.85rem; letter-spacing: 0.2em; text-transform: uppercase;
+            color: var(--text-accent);
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        /* ── Loading ── */
+        .loading-state {
+            text-align: center;
+            padding: 48px;
+            color: var(--text-muted);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.82rem;
+            letter-spacing: 0.15em;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 18px; height: 18px;
+            border: 2px solid rgba(56,189,248,0.15);
+            border-radius: 50%;
+            border-top-color: var(--accent);
+            animation: spin 0.8s linear infinite;
+            vertical-align: middle;
+            margin-right: 10px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── Row / panel ── */
+        .row {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+            backdrop-filter: blur(16px);
+            position: relative; overflow: hidden;
+        }
+
+        .row::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(56,189,248,0.3), transparent);
+        }
+
+        .row-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.78rem; letter-spacing: 0.18em; text-transform: uppercase;
+            color: var(--text-accent);
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .slots-container {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+
+        /* ── Slots ── */
+        .slot {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            background: var(--bg-input);
+            min-width: 200px;
+        }
+
+        .slot-title {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.72rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+
+        .special-slot { border-color: rgba(167,139,250,0.3); }
+        .special-slot .slot-title { color: var(--purple); }
+
+        /* ── Ports ── */
+        .ports-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .ports-grid.dual-row { grid-template-rows: repeat(2, 1fr); }
+
+        .port {
+            width: 35px; height: 35px;
+            border: 1px solid rgba(96,165,250,0.2);
+            border-radius: 6px;
+            background: rgba(15,25,50,0.7);
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 10px; color: var(--text-muted);
+            transition: all 0.2s;
+            position: relative;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        .port.optical {
+            background-image: url("{{ url_for('get_li_image') }}");
+            background-color: rgba(15,25,50,0.7);
+        }
+
+        .port.electrical {
+            background-image: url("{{ url_for('get_el_image') }}");
+            background-color: rgba(15,25,50,0.7);
+        }
+
+        .port.empty {
+            background: rgba(6,13,26,0.5);
+            border-color: rgba(30,41,59,0.5);
+            cursor: not-allowed;
+        }
+
+        .port.occupied {
+            border-color: rgba(248,113,113,0.5);
+            cursor: not-allowed;
+            box-shadow: inset 0 0 0 2px rgba(220,38,38,0.5);
+        }
+
+        .port.occupied::before {
+            content: '';
+            position: absolute; inset: 0;
+            background: rgba(220,38,38,0.2);
+            border-radius: 4px;
+        }
+
+        .port.occupied:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%; left: 50%;
+            transform: translateX(-50%);
+            background: rgba(6,13,26,0.97);
+            color: var(--red);
+            padding: 4px 10px;
+            border-radius: 4px;
+            white-space: nowrap;
+            font-size: 11px;
+            z-index: 1000;
+            margin-bottom: 5px;
+            border: 1px solid rgba(248,113,113,0.3);
+            font-family: 'Share Tech Mono', monospace;
+            letter-spacing: 0.05em;
+        }
+
+        .port.available:hover {
+            border-color: var(--border-hover);
+            box-shadow: 0 0 8px rgba(56,189,248,0.2);
+        }
+
+        .port.selected {
+            border-color: rgba(16,185,129,0.6);
+            box-shadow: inset 0 0 0 2px rgba(16,185,129,0.5), 0 0 8px rgba(16,185,129,0.2);
+        }
+
+        .port.selected::before {
+            content: '';
+            position: absolute; inset: 0;
+            background: rgba(16,185,129,0.2);
+            border-radius: 4px;
+        }
+
+        .port.pair-selected {
+            border-color: rgba(245,158,11,0.5);
+            box-shadow: inset 0 0 0 2px rgba(245,158,11,0.4);
+        }
+
+        .port.pair-selected::before {
+            content: '';
+            position: absolute; inset: 0;
+            background: rgba(245,158,11,0.15);
+            border-radius: 4px;
+        }
+
+        .port-label {
+            position: absolute;
+            bottom: -20px; left: 50%;
+            transform: translateX(-50%);
+            font-size: 8px; color: var(--text-muted);
+            white-space: nowrap;
+            background: rgba(2,8,20,0.9);
+            padding: 2px 4px; border-radius: 2px;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* ── Admin panel ── */
+        .admin-panel {
+            background: var(--bg-panel);
+            border: 1px solid rgba(167,139,250,0.25);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 16px;
+            backdrop-filter: blur(16px);
+            position: relative; overflow: hidden;
+        }
+
+        .admin-panel::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(167,139,250,0.5), transparent);
+        }
+
+        .admin-panel-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.78rem; letter-spacing: 0.18em; text-transform: uppercase;
+            color: var(--purple);
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .allocation-item {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .allocation-details {
+            color: var(--text-accent);
+            font-size: 0.85rem;
+            letter-spacing: 0.04em;
+        }
+
+        .allocation-details strong { color: var(--text-primary); }
+        .allocation-details small { color: var(--text-muted); font-size: 0.72rem; }
+
+        .btn-admin-release {
+            background: rgba(220,38,38,0.1);
+            color: var(--red);
+            border: 1px solid rgba(248,113,113,0.3);
+            padding: 5px 14px;
+            border-radius: 6px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.72rem;
+            letter-spacing: 0.1em;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-admin-release:hover {
+            background: rgba(220,38,38,0.2);
+            box-shadow: 0 0 10px rgba(248,113,113,0.2);
+        }
+
+        /* ── Control panel ── */
+        .control-panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 16px;
+            backdrop-filter: blur(16px);
+            text-align: center;
+            position: relative; overflow: hidden;
+        }
+
+        .control-panel::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        }
+
+        .selected-info {
+            margin-bottom: 18px;
+            padding: 12px 20px;
+            background: var(--bg-input);
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .selected-pair {
+            font-family: 'Share Tech Mono', monospace;
+            color: var(--green);
+            font-size: 0.9rem;
+            letter-spacing: 0.12em;
+        }
+
+        .allocation-info {
+            background: rgba(245,158,11,0.08);
+            border: 1px solid rgba(245,158,11,0.25);
+            border-radius: 8px;
+            padding: 10px 14px;
+            margin-bottom: 14px;
+            color: var(--amber);
+            font-size: 0.82rem;
+            letter-spacing: 0.04em;
+        }
+
+        /* ── Buttons ── */
+        .btn {
+            padding: 10px 22px;
+            border: 1px solid var(--border-hover);
+            border-radius: 8px;
+            background: linear-gradient(135deg, rgba(56,189,248,0.15), rgba(14,165,233,0.25));
+            color: #e0f2fe;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.82rem; letter-spacing: 0.15em;
+            cursor: pointer;
+            transition: all 0.25s;
+            margin: 0 6px 8px;
+        }
+
+        .btn:hover {
+            box-shadow: var(--accent-glow);
+            transform: translateY(-1px);
+            background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(14,165,233,0.35));
+        }
+
+        .btn:disabled {
+            background: rgba(30,40,60,0.5);
+            border-color: var(--border);
+            color: var(--text-muted);
+            cursor: not-allowed; transform: none; box-shadow: none;
+        }
+
+        .btn-release {
+            border-color: rgba(248,113,113,0.4);
+            background: linear-gradient(135deg, rgba(220,38,38,0.15), rgba(185,28,28,0.25));
+            color: #fca5a5;
+        }
+
+        .btn-release:hover {
+            box-shadow: 0 0 16px rgba(248,113,113,0.25);
+            background: linear-gradient(135deg, rgba(220,38,38,0.25), rgba(185,28,28,0.35));
+        }
+
+        /* ── Messages ── */
+        .success-message {
+            background: rgba(16,185,129,0.1);
+            color: var(--green);
+            border: 1px solid rgba(16,185,129,0.3);
+            padding: 8px 16px; border-radius: 8px;
+            margin-top: 12px; display: none;
+            font-size: 0.82rem; letter-spacing: 0.04em;
+        }
+
+        .error-message {
+            background: rgba(239,68,68,0.1);
+            color: var(--red);
+            border: 1px solid rgba(239,68,68,0.3);
+            padding: 8px 16px; border-radius: 8px;
+            margin-top: 12px; display: none;
+            font-size: 0.82rem; letter-spacing: 0.04em;
+        }
+
+        /* ── Confirm dialog ── */
+        .confirm-overlay {
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(4px);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 2000;
+            opacity: 0; visibility: hidden;
+            transition: all 0.25s;
+        }
+
+        .confirm-overlay.active { opacity: 1; visibility: visible; }
+
+        .confirm-dialog {
+            background: rgba(10,18,35,0.98);
+            border: 1px solid rgba(167,139,250,0.3);
+            border-radius: 14px;
+            padding: 32px;
+            max-width: 400px; width: 90%;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.8);
+            transform: scale(0.9);
+            transition: transform 0.25s;
+            position: relative; overflow: hidden;
+        }
+
+        .confirm-dialog::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(248,113,113,0.6), transparent);
+        }
+
+        .confirm-overlay.active .confirm-dialog { transform: scale(1); }
+
+        .confirm-icon {
+            text-align: center; margin-bottom: 16px;
+        }
+
+        .confirm-icon svg {
+            width: 40px; height: 40px;
+            color: var(--amber);
+            filter: drop-shadow(0 0 8px rgba(245,158,11,0.4));
+        }
+
+        .confirm-title {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.9rem; letter-spacing: 0.2em;
+            color: var(--purple);
+            text-align: center; margin-bottom: 12px;
+        }
+
+        .confirm-message {
+            color: var(--text-muted);
+            font-size: 0.85rem; line-height: 1.6;
+            text-align: center; margin-bottom: 16px;
+            letter-spacing: 0.03em;
+        }
+
+        .confirm-ports {
+            background: var(--bg-input);
+            border: 1px solid rgba(245,158,11,0.25);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 24px;
+            text-align: center;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--amber);
+            letter-spacing: 0.1em;
+        }
+
+        .confirm-buttons { display: flex; gap: 12px; justify-content: center; }
+
+        .confirm-btn {
+            padding: 9px 24px;
+            border-radius: 8px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.78rem; letter-spacing: 0.12em;
+            cursor: pointer; transition: all 0.2s; border: 1px solid;
+        }
+
+        .confirm-btn-cancel {
+            background: transparent;
+            border-color: var(--border);
+            color: var(--text-muted);
+        }
+        .confirm-btn-cancel:hover { border-color: var(--border-hover); color: var(--text-accent); }
+
+        .confirm-btn-release {
+            background: rgba(220,38,38,0.15);
+            border-color: rgba(248,113,113,0.4);
+            color: #fca5a5;
+        }
+        .confirm-btn-release:hover {
+            background: rgba(220,38,38,0.25);
+            box-shadow: 0 0 14px rgba(248,113,113,0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <div class="header">
+        <div class="header-brand">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <polygon points="24,4 44,36 4,36" stroke="#38bdf8" stroke-width="2" fill="rgba(56,189,248,0.08)"/>
+                <polygon points="24,12 38,34 10,34" stroke="rgba(56,189,248,0.4)" stroke-width="1" fill="none"/>
+                <circle cx="24" cy="28" r="3" fill="#38bdf8" opacity="0.9"/>
+            </svg>
+            <div>
+                <div class="header-title">TREX WEB</div>
+                <div class="header-sub">网口配置</div>
+            </div>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('index') }}">返回终端</a>
+            <a href="{{ url_for('network_ports') }}">网口配置</a>
+            <a href="{{ url_for('trex_control') }}">TRex 控制</a>
+            <a href="{{ url_for('astf_editor') }}">ASTF 配置</a>
+            <a href="{{ url_for('trex_docs') }}">使用文档</a>
+            {% if session.get('username') and is_admin %}
+            <div class="nav-divider"></div>
+            <a href="{{ url_for('trex_admin') }}">任务管理</a>
+            <a href="{{ url_for('iptables_management') }}">管理主机</a>
+            {% endif %}
+            <div class="nav-divider"></div>
+            <a href="{{ url_for('change_password') }}">修改密码</a>
+            <a href="{{ url_for('logout') }}" class="nav-danger">退出登录</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="section-title">— 请选择网口对进行配置 —</div>
+
+        <!-- 加载状态 -->
+        <div id="loading" class="loading-state">
+            <span class="spinner"></span>正在加载网口配置...
+        </div>
+
+        <!-- 网口配置容器 -->
+        <div id="port-container" style="display: none;"></div>
+
+        <!-- 管理员面板 -->
+        <div id="admin-panel" class="admin-panel" style="display: none;">
+            <div class="admin-panel-title">— 管理员控制 · 所有网口占用情况 —</div>
+            <div id="admin-allocations"></div>
+        </div>
+
+        <!-- 控制面板 -->
+        <div class="control-panel">
+            <div class="selected-info">
+                <div id="selected-pair" class="selected-pair">未选择网口对</div>
+            </div>
+            <button id="generate-config" class="btn" disabled onclick="generateConfig()">生成配置文件</button>
+            <button class="btn" onclick="clearSelection()">清空选择</button>
+            <div id="success-message" class="success-message"></div>
+            <div id="error-message" class="error-message"></div>
+        </div>
+    </div>
+
+    <!-- 确认弹窗 -->
+    <div id="confirm-overlay" class="confirm-overlay">
+        <div class="confirm-dialog">
+            <div class="confirm-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+            </div>
+            <div class="confirm-title">确认释放网口</div>
+            <div class="confirm-message">您确定要释放以下网口对吗？此操作将允许其他用户使用这些网口。</div>
+            <div class="confirm-ports" id="confirm-ports-info"></div>
+            <div class="confirm-buttons">
+                <button class="confirm-btn confirm-btn-cancel" onclick="hideConfirmDialog()">取消</button>
+                <button class="confirm-btn confirm-btn-release" id="confirm-release-btn">确认释放</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isAdmin = false;
+        let selectedPorts = [];
+        let portAllocations = {};
+        let currentUser = '';
+        let pendingRelease = null;
+        let networkConfig = null;
+        const appBase = "{{ request.script_root or '' }}";
+        const endpoint = path => `${appBase}${path}`;
+
+        async function fetchJson(path, options = {}) {
+            const response = await fetch(endpoint(path), options);
+            const contentType = response.headers.get('content-type') || '';
+
+            if (!contentType.includes('application/json')) {
+                const text = await response.text();
+                throw new Error(response.redirected ? '请求被重定向，请重新登录' : `接口未返回 JSON (${response.status})`);
+            }
+
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || `请求失败 (${response.status})`);
+            }
+
+            return data;
+        }
+
+        async function loadNetworkConfig() {
+            try {
+                const data = await fetchJson('/network_config');
+                if (data.success) {
+                    networkConfig = data.config;
+                    renderNetworkPorts();
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('port-container').style.display = 'block';
+                } else {
+                    throw new Error(data.error || '获取配置失败');
+                }
+            } catch (error) {
+                document.getElementById('loading').innerHTML = `<div style="color:#f87171;font-family:'Share Tech Mono',monospace;font-size:0.82rem;letter-spacing:0.1em;">加载失败: ${error.message}</div>`;
+            }
+        }
+
+        function renderNetworkPorts() {
+            const container = document.getElementById('port-container');
+            container.innerHTML = '';
+            networkConfig.rows.forEach(row => {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'row';
+
+                const rowTitle = document.createElement('div');
+                rowTitle.className = 'row-title';
+                rowTitle.textContent = row.title;
+                rowDiv.appendChild(rowTitle);
+
+                const slotsContainer = document.createElement('div');
+                slotsContainer.className = 'slots-container';
+
+                row.slots.forEach(slot => {
+                    slotsContainer.appendChild(createSlotElement(slot));
+                });
+
+                rowDiv.appendChild(slotsContainer);
+                container.appendChild(rowDiv);
+            });
+        }
+
+        function createSlotElement(slot) {
+            const slotDiv = document.createElement('div');
+            slotDiv.className = 'slot';
+            if (slot.special) slotDiv.classList.add('special-slot');
+
+            const slotTitle = document.createElement('div');
+            slotTitle.className = 'slot-title';
+            slotTitle.textContent = slot.title;
+            slotDiv.appendChild(slotTitle);
+
+            const portsGrid = document.createElement('div');
+            portsGrid.className = 'ports-grid';
+            if (slot.layout === 'dual-row') portsGrid.classList.add('dual-row');
+
+            if (slot.type === 'empty') {
+                for (let i = 0; i < 4; i++) {
+                    const portDiv = document.createElement('div');
+                    portDiv.className = 'port empty';
+                    portsGrid.appendChild(portDiv);
+                }
+            } else {
+                slot.ports.forEach(port => {
+                    portsGrid.appendChild(createPortElement(port, slot.type));
+                });
+            }
+
+            slotDiv.appendChild(portsGrid);
+            return slotDiv;
+        }
+
+        function createPortElement(port, slotType) {
+            const portDiv = document.createElement('div');
+            portDiv.className = `port available ${slotType}`;
+            portDiv.dataset.port = port.name;
+            portDiv.dataset.pair = port.pair;
+
+            if (port.label) {
+                const labelDiv = document.createElement('div');
+                labelDiv.className = 'port-label';
+                labelDiv.textContent = port.label;
+                portDiv.appendChild(labelDiv);
+            }
+
+            portDiv.addEventListener('click', function() { handlePortClick(this); });
+            return portDiv;
+        }
+
+        function handlePortClick(portElement) {
+            const portName = portElement.dataset.port;
+            const pairName = portElement.dataset.pair;
+
+            if (portAllocations[portName] && portAllocations[portName].username !== currentUser) {
+                showError(`此网口已被 ${portAllocations[portName].username} 占用`);
+                return;
+            }
+
+            const hasOwnAllocation = Object.values(portAllocations).some(a => a.username === currentUser);
+            if (hasOwnAllocation && !portElement.classList.contains('selected')) {
+                showError('请先释放当前占用的网口');
+                return;
+            }
+
+            if (portElement.classList.contains('selected')) {
+                deselectPair(portName, pairName);
+            } else {
+                clearSelection();
+                selectPair(portName, pairName);
+            }
+
+            updateUI();
+        }
+
+        async function loadPortStatus() {
+            try {
+                const data = await fetchJson('/port_status');
+                if (data.success) {
+                    portAllocations = data.allocations;
+                    currentUser = data.current_user;
+                    isAdmin = data.is_admin;
+                    updatePortDisplay();
+                    updateControlPanel();
+                    if (isAdmin) updateAdminPanel(data.allocation_list);
+                }
+            } catch (error) {
+                console.error('获取网口状态失败:', error);
+                showError(`获取网口状态失败: ${error.message}`);
+            }
+        }
+
+        function updateAdminPanel(allocationList) {
+            const adminPanel = document.getElementById('admin-panel');
+            const adminAllocations = document.getElementById('admin-allocations');
+
+            if (!isAdmin) { adminPanel.style.display = 'none'; return; }
+            adminPanel.style.display = 'block';
+
+            if (allocationList.length === 0) {
+                adminAllocations.innerHTML = '<div style="text-align:center;color:var(--text-muted);font-family:\'Share Tech Mono\',monospace;font-size:0.78rem;letter-spacing:0.1em;padding:16px;">当前没有网口被占用</div>';
+                return;
+            }
+
+            const uniqueAllocations = [];
+            const seen = new Set();
+            allocationList.forEach(allocation => {
+                const key = [allocation.port1, allocation.port2].sort().join('-');
+                if (!seen.has(key)) { seen.add(key); uniqueAllocations.push(allocation); }
+            });
+
+            adminAllocations.innerHTML = uniqueAllocations.map(allocation => `
+                <div class="allocation-item">
+                    <div class="allocation-details">
+                        <strong>${allocation.username}</strong> 占用: ${allocation.port1} ↔ ${allocation.port2}
+                        <br><small>时间: ${new Date(allocation.allocated_at).toLocaleString('zh-CN')}</small>
+                    </div>
+                    <button class="btn-admin-release" onclick="adminReleasePort('${allocation.port1}', '${allocation.port2}')">释放</button>
+                </div>
+            `).join('');
+        }
+
+        window.adminReleasePort = function(port1, port2) {
+            showConfirmDialog(port1, port2);
+        }
+
+        function updatePortDisplay() {
+            document.querySelectorAll('.port.available').forEach(port => {
+                const portName = port.dataset.port;
+                if (portAllocations[portName]) {
+                    const allocation = portAllocations[portName];
+                    port.classList.add('occupied');
+                    port.dataset.tooltip = `被 ${allocation.username} 占用`;
+                    if (allocation.username === currentUser) {
+                        port.classList.add('selected');
+                        selectedPorts = [portName, allocation.pair].sort();
+                    }
+                } else {
+                    port.classList.remove('occupied');
+                    delete port.dataset.tooltip;
+                }
+            });
+        }
+
+        function updateControlPanel() {
+            const hasOwnAllocation = Object.values(portAllocations).some(a => a.username === currentUser);
+            const controlPanel = document.querySelector('.control-panel');
+            const oldInfo = controlPanel.querySelector('.allocation-info');
+            if (oldInfo) oldInfo.remove();
+
+            if (hasOwnAllocation) {
+                const info = document.createElement('div');
+                info.className = 'allocation-info';
+                info.textContent = '您已占用网口，生成配置前请先释放';
+                controlPanel.insertBefore(info, controlPanel.firstChild);
+
+                let releaseBtn = document.getElementById('release-btn');
+                if (!releaseBtn) {
+                    releaseBtn = document.createElement('button');
+                    releaseBtn.id = 'release-btn';
+                    releaseBtn.className = 'btn btn-release';
+                    releaseBtn.textContent = '释放网口';
+                    releaseBtn.onclick = releasePortsHandler;
+                    const generateBtn = document.getElementById('generate-config');
+                    generateBtn.parentNode.insertBefore(releaseBtn, generateBtn.nextSibling);
+                }
+            } else {
+                const releaseBtn = document.getElementById('release-btn');
+                if (releaseBtn) releaseBtn.remove();
+            }
+
+            updateUI();
+        }
+
+        function selectPair(port1, port2) {
+            selectedPorts = [port1, port2].sort();
+            document.querySelectorAll('.port.available').forEach(port => {
+                const portName = port.dataset.port;
+                if (portName === port1 || portName === port2) {
+                    port.classList.add('selected');
+                } else if (!port.classList.contains('occupied')) {
+                    port.classList.add('pair-selected');
+                }
+            });
+        }
+
+        function deselectPair() {
+            selectedPorts = [];
+            document.querySelectorAll('.port').forEach(port => {
+                if (!port.classList.contains('occupied')) {
+                    port.classList.remove('selected', 'pair-selected');
+                }
+            });
+        }
+
+        function clearSelection() {
+            deselectPair();
+            updateUI();
+        }
+
+        function updateUI() {
+            const selectedPairElement = document.getElementById('selected-pair');
+            const generateBtn = document.getElementById('generate-config');
+            if (selectedPorts.length === 2) {
+                selectedPairElement.textContent = `已选择: ${selectedPorts[0]} ↔ ${selectedPorts[1]}`;
+                generateBtn.disabled = false;
+            } else {
+                selectedPairElement.textContent = '未选择网口对';
+                generateBtn.disabled = true;
+            }
+            document.getElementById('success-message').style.display = 'none';
+            document.getElementById('error-message').style.display = 'none';
+        }
+
+        async function generateConfig() {
+            if (selectedPorts.length !== 2) { showError('请先选择一个网口对'); return; }
+            const [port1, port2] = selectedPorts;
+            try {
+                const allocResult = await fetchJson('/allocate_ports', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ port1, port2 })
+                });
+                if (!allocResult.success) { showError(allocResult.error); return; }
+
+                const configName = `${port1}-${port2}.yaml`;
+                const result = await fetchJson('/generate_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ port1, port2, config_name: configName })
+                });
+                if (result.success) {
+                    showSuccess(`配置文件已生成: ${result.file_path}`);
+                    await loadPortStatus();
+                } else {
+                    showError(`生成失败: ${result.error}`);
+                    await releasePortsHandler();
+                }
+            } catch (error) {
+                showError(`网络错误: ${error.message}`);
+            }
+        }
+
+        async function releasePortsHandler() {
+            try {
+                const result = await fetchJson('/release_ports', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                if (result.success) {
+                    showSuccess('网口已释放');
+                    clearSelection();
+                    await loadPortStatus();
+                } else {
+                    showError(result.error);
+                }
+            } catch (error) {
+                showError(`网络错误: ${error.message}`);
+            }
+        }
+
+        function showSuccess(message) {
+            const el = document.getElementById('success-message');
+            el.textContent = message; el.style.display = 'block';
+        }
+
+        function showError(message) {
+            const el = document.getElementById('error-message');
+            el.textContent = message; el.style.display = 'block';
+        }
+
+        function showConfirmDialog(port1, port2) {
+            pendingRelease = { port1, port2 };
+            document.getElementById('confirm-ports-info').textContent = `${port1} ↔ ${port2}`;
+            document.getElementById('confirm-overlay').classList.add('active');
+        }
+
+        function hideConfirmDialog() {
+            document.getElementById('confirm-overlay').classList.remove('active');
+            pendingRelease = null;
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadNetworkConfig().then(() => {
+                loadPortStatus();
+                setInterval(loadPortStatus, 5000);
+            });
+
+            document.getElementById('confirm-release-btn').addEventListener('click', async function() {
+                if (!pendingRelease) return;
+                const { port1, port2 } = pendingRelease;
+                hideConfirmDialog();
+                try {
+                    const result = await fetchJson('/release_specific_ports', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ port1, port2 })
+                    });
+                    if (result.success) {
+                        showSuccess(`已释放网口对: ${port1} ↔ ${port2}`);
+                        await loadPortStatus();
+                    } else {
+                        showError(result.error);
+                    }
+                } catch (error) {
+                    showError(`网络错误: ${error.message}`);
+                }
+            });
+
+            document.getElementById('confirm-overlay').addEventListener('click', function(e) {
+                if (e.target === this) hideConfirmDialog();
+            });
+        });
+    </script>
+</body>
+</html>

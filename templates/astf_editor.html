@@ -1,0 +1,2415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASTF 配置工坊 · TREX WEB</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0b1220;
+            --bg-shell: #0f172a;
+            --bg-panel: #111827;
+            --bg-panel-soft: #0f172a;
+            --bg-card: #182131;
+            --bg-card-hover: #1d2940;
+            --bg-input: #0f172a;
+            --border: #1f2937;
+            --border-soft: rgba(148, 163, 184, 0.12);
+            --text-primary: #f3f4f6;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+            --blue: #3b82f6;
+            --blue-soft: rgba(59, 130, 246, 0.16);
+            --green: #22c55e;
+            --green-soft: rgba(34, 197, 94, 0.14);
+            --red: #ef4444;
+            --red-soft: rgba(239, 68, 68, 0.14);
+            --amber: #f59e0b;
+            --amber-soft: rgba(245, 158, 11, 0.14);
+            --purple: #8b5cf6;
+            --purple-soft: rgba(139, 92, 246, 0.16);
+            --cyan: #06b6d4;
+            --cyan-soft: rgba(6, 182, 212, 0.16);
+            --shadow-panel: 0 18px 40px rgba(2, 6, 23, 0.26);
+            --shadow-card: 0 12px 22px rgba(2, 6, 23, 0.20);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            height: 100vh;
+            overflow: hidden;
+            background:
+                radial-gradient(ellipse 68% 52% at 18% 16%, rgba(56,189,248,0.06) 0%, transparent 60%),
+                radial-gradient(ellipse 48% 38% at 82% 80%, rgba(125,211,252,0.05) 0%, transparent 62%),
+                radial-gradient(circle at 52% 32%, rgba(255,255,255,0.035) 0%, transparent 28%),
+                linear-gradient(180deg, #020814 0%, #05101c 100%);
+            color: #f1f5f9;
+            font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background:
+                linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.02)),
+                radial-gradient(circle at 12% 0%, rgba(255,255,255,0.08), transparent 34%),
+                rgba(10, 18, 35, 0.82);
+            border-bottom: 1px solid rgba(96, 165, 250, 0.18);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+            position: sticky;
+            top: 0;
+            z-index: 20;
+        }
+        .header-title {
+            font-family: 'Share Tech Mono', monospace;
+            letter-spacing: 0.2em;
+            color: var(--text-primary);
+            font-size: 0.96rem;
+        }
+        .nav-links { display: flex; gap: 10px; flex-wrap: wrap; }
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            border: 1px solid var(--border);
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.76rem;
+            background: transparent;
+            transition: 0.18s ease;
+        }
+        .nav-links a:hover { color: #38bdf8; border-color: rgba(56,189,248,0.25); background: rgba(56,189,248,0.06); }
+        .container {
+            height: calc(100vh - 73px);
+            padding: 18px;
+                    }
+        .panel { height: 100%; }
+        .workbench-shell {
+            height: 100%;
+            display: grid;
+            grid-template-columns: 250px minmax(0, 1fr) 300px;
+            gap: 16px;
+            min-height: 0;
+        }
+        .panel-card {
+            background:
+                radial-gradient(circle at 0% 0%, rgba(255,255,255,0.14), transparent 30%),
+                radial-gradient(circle at 86% 14%, rgba(125,211,252,0.08), transparent 22%),
+                linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.015)),
+                rgba(10, 18, 35, 0.72);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: var(--shadow-panel), inset 0 1px 0 rgba(255,255,255,0.08);
+            min-height: 0;
+            position: relative;
+            overflow: hidden;
+        }
+        .panel-card::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            background:
+                linear-gradient(135deg, rgba(255,255,255,0.1), transparent 18%, transparent 72%, rgba(125,211,252,0.06)),
+                radial-gradient(circle at 12% 10%, rgba(255,255,255,0.06), transparent 18%);
+            opacity: 0.9;
+        }
+        .protocol-sidebar,
+        .config-sidebar {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+        }
+        .protocol-sidebar {
+            padding: 16px;
+            gap: 14px;
+        }
+        .canvas-panel {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+            padding: 16px;
+            gap: 16px;
+        }
+        .config-sidebar {
+            padding: 16px;
+            gap: 12px;
+        }
+        .panel-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .panel-kicker {
+            font-size: 0.72rem;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            font-family: 'Share Tech Mono', monospace;
+        }
+        .panel-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+        .panel-head-copy { display: grid; gap: 6px; }
+        .panel-subtitle {
+            font-size: 0.96rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+        .stats-strip {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+        }
+        .stat-tile {
+            background:
+                linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.01)),
+                rgba(6, 13, 26, 0.66);
+            border: 1px solid rgba(96, 165, 250, 0.12);
+            border-radius: 14px;
+            padding: 12px 14px;
+            display: grid;
+            gap: 4px;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+        }
+        .stat-label { font-size: 0.68rem; color: var(--text-dim); letter-spacing: 0.08em; text-transform: uppercase; }
+        .stat-value { font-size: 1.16rem; font-weight: 700; color: var(--text-primary); }
+        .btn-row,
+        .canvas-actions,
+        .view-switch {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .btn {
+            border: 1px solid rgba(56,189,248,0.3);
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: white;
+            padding: 9px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.74rem;
+            font-weight: 700;
+            transition: 0.18s ease;
+        }
+        .btn:hover { transform: translateY(-1px); background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+        .btn-secondary {
+            background: rgba(10, 18, 35, 0.9);
+            color: var(--text-secondary);
+            border-color: var(--border);
+        }
+        .btn-secondary:hover { background: rgba(15, 23, 42, 0.98); color: var(--text-primary); }
+        .btn-danger {
+            background: #1b1a23;
+            color: #fecaca;
+            border-color: rgba(239, 68, 68, 0.28);
+        }
+        .btn-danger:hover { background: #2a1519; }
+        .btn-hero {
+            background: linear-gradient(135deg, #2563eb, #0ea5e9);
+            border-color: rgba(125,211,252,0.36);
+            box-shadow: 0 10px 22px rgba(14,165,233,0.2);
+        }
+        .compact-btn { padding: 7px 9px; font-size: 0.68rem; border-radius: 9px; }
+        .form-group { display: grid; gap: 8px; }
+        .form-group label {
+            color: var(--text-muted);
+            font-size: 0.74rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .form-input, .form-select, .form-textarea {
+            width: 100%;
+            padding: 11px 12px;
+            background: rgba(6, 13, 26, 0.92);
+            border: 1px solid rgba(96,165,250,0.14);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+            font-size: 0.9rem;
+        }
+        .form-select {
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            padding-right: 42px;
+            background-image:
+                linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)),
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none'%3E%3Cpath d='M3.25 5.5 7 9.25l3.75-3.75' stroke='%2394a3b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat, no-repeat;
+            background-position: 0 0, right 14px center;
+            background-size: auto, 14px 14px;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 10px 18px rgba(2, 6, 23, 0.12);
+            cursor: pointer;
+        }
+        .form-select:hover {
+            border-color: rgba(96,165,250,0.24);
+            background-color: rgba(10, 18, 35, 0.96);
+        }
+        .form-select option {
+            color: var(--text-primary);
+            background: #0f172a;
+        }
+        .form-input:focus, .form-select:focus, .form-textarea:focus {
+            outline: none;
+            border-color: rgba(56,189,248,0.5);
+            box-shadow: 0 0 0 3px rgba(56,189,248,0.12);
+        }
+        .form-textarea {
+            min-height: 58vh;
+            resize: vertical;
+            font-family: 'Share Tech Mono', monospace;
+            line-height: 1.68;
+            scrollbar-width: thin;
+            scrollbar-color: #334155 transparent;
+        }
+        .form-textarea::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .form-textarea::-webkit-scrollbar-track {
+            background: transparent;
+            border-radius: 999px;
+        }
+        .form-textarea::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #1e293b, #334155);
+            border-radius: 999px;
+            border: 1px solid rgba(15, 23, 42, 0.85);
+        }
+        .form-textarea::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, #334155, #475569);
+        }
+        .payload-textarea {
+            min-height: 96px;
+        }
+        .col2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .protocol-scroll {
+            overflow: auto;
+            padding-right: 4px;
+            display: grid;
+            gap: 14px;
+            scrollbar-width: thin;
+            scrollbar-color: #334155 transparent;
+        }
+        .protocol-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+        .protocol-scroll::-webkit-scrollbar-track {
+            background: transparent;
+            border-radius: 999px;
+        }
+        .protocol-scroll::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #1e293b, #334155);
+            border-radius: 999px;
+            border: 1px solid rgba(15, 23, 42, 0.85);
+        }
+        .protocol-scroll::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, #334155, #475569);
+        }
+        .protocol-group { display: grid; gap: 10px; }
+        .protocol-group-title {
+            color: var(--text-secondary);
+            font-size: 0.84rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .protocol-group-list { display: grid; gap: 8px; }
+        .protocol-card {
+            width: 100%;
+            display: grid;
+            grid-template-columns: 40px minmax(0, 1fr) auto;
+            gap: 10px;
+            align-items: center;
+            padding: 11px;
+            border-radius: 14px;
+            border: 1px solid rgba(96,165,250,0.1);
+            background:
+                radial-gradient(circle at 10% 0%, rgba(255,255,255,0.08), transparent 26%),
+                linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)),
+                rgba(15, 23, 42, 0.9);
+            cursor: grab;
+            transition: 0.18s ease;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -1px 0 rgba(255,255,255,0.02);
+        }
+        .protocol-card:hover { background: rgba(22, 32, 54, 0.82); border-color: rgba(56,189,248,0.22); transform: translateX(2px); box-shadow: 0 8px 18px rgba(2,8,20,0.18), inset 0 1px 0 rgba(255,255,255,0.03); }
+        .protocol-icon,
+        .flow-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .protocol-meta,
+        .flow-meta { display: grid; gap: 3px; min-width: 0; }
+        .protocol-name { font-size: 0.92rem; font-weight: 700; }
+        .protocol-role,
+        .flow-note { font-size: 0.76rem; color: var(--text-muted); }
+        .protocol-add { font-size: 0.72rem; color: var(--text-dim); }
+        .canvas-topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .view-switch {
+            background: rgba(8, 15, 30, 0.74);
+            padding: 4px;
+            border-radius: 12px;
+            border: 1px solid rgba(96, 165, 250, 0.16);
+        }
+        .view-switch button {
+            border: 0;
+            background: transparent;
+            color: var(--text-muted);
+            padding: 8px 12px;
+            border-radius: 9px;
+            cursor: pointer;
+            font-size: 0.76rem;
+            font-weight: 600;
+        }
+        .view-switch button.active {
+            background: rgba(56,189,248,0.14);
+            color: var(--text-primary);
+        }
+        .canvas-surface {
+            flex: 1;
+            min-height: 0;
+            border-radius: 22px;
+            background:
+                radial-gradient(circle at 12% 8%, rgba(255,255,255,0.09), transparent 26%),
+                radial-gradient(circle at 85% 18%, rgba(56,189,248,0.08), transparent 24%),
+                linear-gradient(145deg, rgba(255,255,255,0.03), transparent 34%),
+                linear-gradient(180deg, rgba(8, 15, 30, 0.76), rgba(6, 13, 26, 0.92));
+            border: 1px solid rgba(96,165,250,0.14);
+            padding: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+            position: relative;
+        }
+        .flow-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+            gap: 14px;
+            overflow: auto;
+            align-content: start;
+            padding-right: 4px;
+            scrollbar-width: thin;
+            scrollbar-color: #334155 transparent;
+        }
+        .flow-list::-webkit-scrollbar {
+            width: 8px;
+        }
+        .flow-list::-webkit-scrollbar-track {
+            background: transparent;
+            border-radius: 999px;
+        }
+        .flow-list::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #1e293b, #334155);
+            border-radius: 999px;
+            border: 1px solid rgba(15, 23, 42, 0.85);
+        }
+        .flow-list::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, #334155, #475569);
+        }
+        .flow-card {
+            border: 1px solid rgba(96,165,250,0.1);
+            background:
+                radial-gradient(circle at 10% 0%, rgba(255,255,255,0.08), transparent 26%),
+                linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)),
+                rgba(15, 23, 42, 0.9);
+            border-radius: 16px;
+            padding: 12px;
+            cursor: pointer;
+            box-shadow: 0 10px 18px rgba(2, 6, 23, 0.14), inset 0 1px 0 rgba(255,255,255,0.05);
+            display: grid;
+            gap: 10px;
+            transition: 0.18s ease;
+        }
+        .flow-card:hover {
+            background: rgba(22, 32, 54, 0.82);
+            border-color: rgba(56,189,248,0.22);
+            transform: translateY(-2px);
+            box-shadow: 0 14px 24px rgba(2, 8, 20, 0.18), inset 0 1px 0 rgba(255,255,255,0.04), inset 0 -1px 0 rgba(255,255,255,0.02);
+        }
+        .flow-card.active {
+            border-color: rgba(56,189,248,0.34);
+            box-shadow: 0 0 0 1px rgba(56,189,248,0.16), 0 16px 28px rgba(2,8,20,0.22), inset 0 1px 0 rgba(255,255,255,0.05), inset 0 -1px 0 rgba(255,255,255,0.02);
+        }
+        .flow-card.dragging { opacity: 0.42; }
+        .canvas-drop-trash {
+            position: absolute;
+            left: 50%;
+            bottom: 18px;
+            transform: translate(-50%, 16px);
+            min-width: 220px;
+            padding: 12px 18px;
+            border-radius: 18px;
+            border: 1px solid rgba(248, 113, 113, 0.2);
+            background:
+                radial-gradient(circle at 0% 0%, rgba(255,255,255,0.08), transparent 32%),
+                linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)),
+                rgba(30, 10, 18, 0.92);
+            color: #fecaca;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            box-shadow: 0 18px 32px rgba(15, 23, 42, 0.28);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.18s ease, transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+            z-index: 6;
+        }
+        .canvas-drop-trash::before {
+            content: '🗑';
+            font-size: 1rem;
+        }
+        .canvas-drop-trash.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translate(-50%, 0);
+        }
+        .canvas-drop-trash.is-over {
+            border-color: rgba(248, 113, 113, 0.46);
+            background:
+                radial-gradient(circle at 0% 0%, rgba(255,255,255,0.1), transparent 30%),
+                linear-gradient(180deg, rgba(127, 29, 29, 0.42), rgba(69, 10, 10, 0.82));
+            color: #ffe4e6;
+        }
+        .flow-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-width: 0;
+        }
+        .flow-card-head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .flow-card-title {
+            font-size: 0.94rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            letter-spacing: 0.03em;
+        }
+        .flow-card-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .mini-btn {
+            border: 1px solid rgba(96,165,250,0.1);
+            background: rgba(8, 15, 30, 0.72);
+            color: var(--text-secondary);
+            border-radius: 999px;
+            padding: 6px 10px;
+            font-size: 0.72rem;
+            line-height: 1;
+            cursor: pointer;
+            transition: 0.16s ease;
+        }
+        .mini-btn:hover {
+            color: var(--text-primary);
+            background: rgba(15, 25, 46, 0.84);
+            border-color: rgba(56,189,248,0.18);
+        }
+        .mini-btn-danger {
+            background: rgba(239, 68, 68, 0.14);
+            border-color: rgba(239, 68, 68, 0.2);
+            color: #fecaca;
+        }
+        .mini-btn-danger:hover {
+            background: rgba(239, 68, 68, 0.22);
+            border-color: rgba(239, 68, 68, 0.32);
+            color: #ffe4e6;
+        }
+        .empty-state {
+            flex: 1;
+            border: 1px dashed rgba(96,165,250,0.18);
+            border-radius: 22px;
+            background: rgba(8, 15, 30, 0.76);
+            display: grid;
+            place-items: center;
+            text-align: center;
+            padding: 24px;
+            color: var(--text-muted);
+            gap: 10px;
+        }
+        .empty-state strong { font-size: 1.12rem; color: var(--text-primary); }
+        .topology-view {
+            flex: 1;
+            overflow: hidden;
+            display: none;
+        }
+        .topology-view.active { display: block; }
+        .chart-wrapper {
+            width: min(100%, 1140px);
+            max-width: 100%;
+            margin: 8px auto;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(210px, 236px);
+            grid-template-rows: auto 1fr;
+            gap: 18px 22px;
+            align-items: start;
+            border-radius: 24px;
+            background: transparent;
+            padding: 4px 4px 10px;
+        }
+        .chart-toolbar {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+        }
+        .chart-main {
+            min-width: 0;
+            display: grid;
+            justify-items: center;
+            align-content: start;
+            gap: 10px;
+            transform: translateY(-14px);
+        }
+        .chart-mode-switch {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.10);
+            background: rgba(15, 23, 42, 0.72);
+        }
+        .chart-mode-btn {
+            border: 0;
+            background: transparent;
+            color: var(--text-muted);
+            padding: 6px 12px;
+            border-radius: 999px;
+            cursor: pointer;
+            font-size: 0.76rem;
+            font-weight: 700;
+            transition: 0.16s ease;
+        }
+        .chart-mode-btn.active {
+            background: rgba(30, 41, 59, 0.9);
+            color: var(--text-primary);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+        }
+        .chart-svg {
+            max-width: 100%;
+            height: auto;
+            overflow: hidden;
+            display: block;
+        }
+        .chart-svg-pie {
+            width: min(100%, 560px);
+        }
+        .chart-svg-bar {
+            width: min(100%, 840px);
+        }
+        .chart-slice {
+            stroke: rgba(2, 6, 23, 0.94);
+            stroke-width: 2.5;
+            transition: transform 0.18s ease, filter 0.18s ease, opacity 0.18s ease;
+            transform-origin: 50% 50%;
+            cursor: pointer;
+        }
+        .chart-slice.is-dimmed {
+            opacity: 0.28;
+        }
+        .chart-slice.is-active {
+            transform: scale(1.028);
+            filter: drop-shadow(0 18px 28px rgba(2, 6, 23, 0.3));
+        }
+        .chart-bar {
+            cursor: pointer;
+            transition: opacity 0.18s ease, transform 0.18s ease, filter 0.18s ease;
+            transform-box: fill-box;
+            transform-origin: center bottom;
+        }
+        .chart-bar.is-dimmed {
+            opacity: 0.28;
+        }
+        .chart-bar.is-active {
+            transform: scaleY(1.03);
+            filter: drop-shadow(0 10px 18px rgba(2, 6, 23, 0.28));
+        }
+        .chart-axis,
+        .chart-grid-line {
+            stroke: rgba(148, 163, 184, 0.16);
+            stroke-width: 1;
+        }
+        .chart-axis-label,
+        .chart-bar-value,
+        .chart-bar-name {
+            fill: var(--text-muted);
+            font-size: 11px;
+            font-weight: 500;
+        }
+        .chart-bar-name {
+            fill: var(--text-secondary);
+        }
+        .chart-bar-value {
+            fill: var(--text-primary);
+            font-size: 10px;
+        }
+        .chart-hover-card {
+            min-width: 220px;
+            padding: 6px 12px;
+            border-radius: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.10);
+            background: rgba(15, 23, 42, 0.78);
+            box-shadow: 0 10px 18px rgba(2, 6, 23, 0.16);
+            text-align: center;
+        }
+        .chart-hover-name {
+            color: var(--text-primary);
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 3px;
+            line-height: 1.2;
+        }
+        .chart-hover-share {
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            line-height: 1.2;
+        }
+        .chart-legend {
+            min-width: 0;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+            align-content: center;
+        }
+        .chart-legend.two-column {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .chart-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            padding: 8px 10px;
+            border-radius: 12px;
+            border: 1px solid transparent;
+            background: rgba(15, 23, 42, 0.54);
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
+        }
+        .chart-legend-item.is-dimmed {
+            opacity: 0.42;
+        }
+        .chart-legend-item.is-active {
+            background: rgba(15, 23, 42, 0.92);
+            border-color: rgba(148, 163, 184, 0.14);
+            color: var(--text-primary);
+            transform: translateX(2px);
+        }
+        .chart-legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 999px;
+            flex: 0 0 auto;
+            box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.03);
+        }
+        .chart-legend-name {
+            font-size: 0.84rem;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        @media (max-width: 980px) {
+            .chart-wrapper {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto auto;
+                justify-items: center;
+                gap: 14px;
+                padding: 8px 0;
+            }
+            .chart-toolbar {
+                width: 100%;
+                justify-content: flex-end;
+            }
+            .chart-main {
+                width: 100%;
+            }
+            .chart-legend {
+                width: min(100%, 520px);
+            }
+            .chart-svg-bar {
+                width: min(100%, 760px);
+            }
+        }
+        @media (max-width: 640px) {
+            .chart-legend,
+            .chart-legend.two-column {
+                width: min(100%, 420px);
+                grid-template-columns: 1fr;
+            }
+        }
+        .accordion-stack { display: grid; gap: 10px; overflow: auto; padding-right: 2px; }
+        .accordion {
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            background:
+                radial-gradient(circle at 8% 0%, rgba(255,255,255,0.08), transparent 24%),
+                linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.01)),
+                rgba(10, 18, 35, 0.88);
+            overflow: hidden;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -1px 0 rgba(255,255,255,0.02);
+        }
+        .accordion-toggle {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 13px 14px;
+            background: transparent;
+            border: 0;
+            color: var(--text-primary);
+            cursor: pointer;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+        .accordion-toggle span:last-child { color: var(--text-dim); }
+        .accordion-body {
+            display: none;
+            padding: 0 14px 14px;
+        }
+        .accordion.open .accordion-body { display: grid; gap: 12px; }
+        .file-picker-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto auto;
+            gap: 6px;
+            align-items: center;
+        }
+        .small-select { min-width: 0; }
+        .file-picker-row .form-select {
+            min-width: 0;
+            border-radius: 14px;
+            background-image:
+                radial-gradient(circle at 0% 0%, rgba(255,255,255,0.08), transparent 32%),
+                linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)),
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none'%3E%3Cpath d='M3.25 5.5 7 9.25l3.75-3.75' stroke='%23cbd5e1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat, no-repeat, no-repeat;
+            background-position: 0 0, 0 0, right 14px center;
+            background-size: auto, auto, 14px 14px;
+            border-color: rgba(96,165,250,0.2);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 12px 22px rgba(2, 6, 23, 0.14);
+        }
+        .message {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 40;
+            max-width: 320px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background:
+                radial-gradient(circle at top left, rgba(255,255,255,0.12), transparent 36%),
+                linear-gradient(135deg, rgba(255,255,255,0.04), transparent 42%),
+                linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015)), rgba(10, 18, 35, 0.94);
+            box-shadow: var(--shadow-card);
+            font-size: 0.8rem;
+            line-height: 1.6;
+            opacity: 0;
+            transform: translateY(12px);
+            pointer-events: none;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+        .message.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .message.success { color: #86efac; }
+        .message.error { color: #fca5a5; }
+        .detail-modal,
+        .code-modal {
+            width: min(960px, 94vw);
+            max-height: 88vh;
+            overflow: auto;
+            background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015)), rgba(10, 18, 35, 0.94);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.48);
+        }
+        .confirm-modal {
+            width: min(420px, 92vw);
+            background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015)), rgba(10, 18, 35, 0.74);
+            border: 1px solid rgba(239, 68, 68, 0.18);
+            border-radius: 20px;
+            padding: 22px;
+            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.48);
+            display: grid;
+            gap: 16px;
+        }
+        .confirm-modal::before {
+            content: '';
+            width: 54px;
+            height: 54px;
+            border-radius: 16px;
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.18);
+            display: block;
+        }
+        .modal-message {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.7;
+        }
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .modal-btn {
+            border-radius: 12px;
+            padding: 10px 16px;
+            font-size: 0.96rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: #111827;
+            color: var(--text-secondary);
+        }
+        .modal-btn:hover {
+            background: #182131;
+            color: var(--text-primary);
+        }
+        .modal-btn-confirm {
+            border-color: rgba(239, 68, 68, 0.28);
+            background: rgba(127, 29, 29, 0.28);
+            color: #fecaca;
+        }
+        .modal-btn-confirm:hover {
+            background: rgba(127, 29, 29, 0.42);
+        }
+        .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .detail-grid .form-group.full { grid-column: 1 / -1; }
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 8, 20, 0.72);
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: 0.2s ease;
+            z-index: 30;
+        }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+        .modal-title { font-size: 0.84rem; font-family: 'Share Tech Mono', monospace; color: var(--text-primary); }
+        .modal-tip { color: var(--text-muted); font-size: 0.78rem; }
+        .modal-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        .protocol-web { background: var(--blue-soft); }
+        .protocol-db { background: var(--purple-soft); }
+        .protocol-net { background: var(--green-soft); }
+        .protocol-msg { background: var(--amber-soft); }
+        .protocol-stream { background: var(--cyan-soft); }
+        .accent-http, .accent-https, .accent-rtsp { border-left: 4px solid var(--blue); }
+        .accent-dns, .accent-mqtt, .accent-sip, .accent-ldap { border-left: 4px solid var(--green); }
+        .accent-mysql, .accent-postgres, .accent-redis { border-left: 4px solid var(--purple); }
+        .accent-smtp, .accent-pop3, .accent-imap, .accent-ftp { border-left: 4px solid var(--amber); }
+        @media (max-width: 1380px) {
+            .workbench-shell { grid-template-columns: 240px minmax(0, 1fr) 300px; }
+        }
+        @media (max-width: 1180px) {
+            body { overflow: auto; }
+            .container { height: auto; }
+            .workbench-shell {
+                height: auto;
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto auto;
+            }
+            .protocol-sidebar,
+            .canvas-panel,
+            .config-sidebar,
+            .flow-list,
+            .accordion-stack,
+            .protocol-scroll { overflow: visible; }
+        }
+        @media (max-width: 720px) {
+            .container { padding: 12px; }
+            .header { padding: 12px 14px; align-items: flex-start; }
+            .workbench-shell { gap: 12px; }
+            .stats-strip,
+            .col2,
+            .detail-grid,
+            .flow-details { grid-template-columns: 1fr; }
+            .canvas-topbar,
+            .panel-head,
+            .modal-head { flex-direction: column; align-items: stretch; }
+            .flow-list { grid-template-columns: 1fr; }
+        }
+</style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-brand">
+            <div class="header-title-block">
+                <div class="header-title">ASTF CONFIG WORKSHOP</div>
+            </div>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('index') }}">返回终端</a>
+            <a href="{{ url_for('network_ports') }}">网口配置</a>
+            <a href="{{ url_for('trex_control') }}">TRex 控制</a>
+            <a href="{{ url_for('astf_editor') }}">ASTF 配置</a>
+            <a href="{{ url_for('trex_docs') }}">使用文档</a>
+            {% if is_admin %}
+            <a href="{{ url_for('trex_admin') }}">任务管理</a>
+            <a href="{{ url_for('iptables_management') }}">管理主机</a>
+            {% endif %}
+            <a href="{{ url_for('change_password') }}">修改密码</a>
+            <a href="{{ url_for('logout') }}" class="nav-danger">退出登录</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="panel">
+            <div class="workbench-shell">
+                <aside class="protocol-sidebar panel-card">
+                    <div id="protocol-grid" class="protocol-scroll"></div>
+                </aside>
+
+                <main class="canvas-panel panel-card">
+                    <div class="canvas-topbar">
+                        <div class="panel-head-copy"></div>
+                        <div class="canvas-actions">
+                            <div class="view-switch">
+                                <button id="list-view-btn" class="active" type="button" onclick="setWorkbenchView('list')">列表视图</button>
+                                <button id="topology-view-btn" type="button" onclick="setWorkbenchView('topology')">图表显示</button>
+                            </div>
+                            <button class="btn btn-secondary" type="button" onclick="clearFlows()">清空画布</button>
+                            <button class="btn btn-hero" type="button" onclick="generateTemplate(true)">生成 TREX 配置</button>
+                        </div>
+                    </div>
+
+                    <div class="stats-strip">
+                        <div class="stat-tile">
+                            <div class="stat-label">总流量</div>
+                            <div class="stat-value"><span id="cps-total">0</span> CPS</div>
+                        </div>
+                        <div class="stat-tile">
+                            <div class="stat-label">活跃协议</div>
+                            <div class="stat-value" id="protocol-count">0</div>
+                        </div>
+                        <div class="stat-tile">
+                            <div class="stat-label">流量占比总计</div>
+                            <div class="stat-value" id="weight-total">0</div>
+                        </div>
+                    </div>
+
+                    <div class="canvas-surface" id="flow-canvas">
+                        <div id="flow-list" class="flow-list"></div>
+                        <div id="topology-view" class="topology-view"></div>
+                        <div id="trash-drop-zone" class="canvas-drop-trash" ondragenter="handleTrashDragEnter(event)" ondragover="handleTrashDragOver(event)" ondragleave="handleTrashDragLeave(event)" ondrop="handleTrashDrop(event)">拖到这里删除</div>
+                    </div>
+                </main>
+
+                <aside class="config-sidebar panel-card">
+                    <div class="btn-row">
+                        <button class="btn" type="button" onclick="saveProfile()">保存配置</button>
+                        <button class="btn btn-secondary" type="button" onclick="openCodeModal()">查看源码</button>
+                    </div>
+
+                    <div class="accordion-stack">
+                        <section class="accordion open">
+                            <button class="accordion-toggle" type="button" onclick="toggleAccordion(this)"><span>输出配置</span><span>展开 / 收起</span></button>
+                            <div class="accordion-body">
+                                <div class="form-group">
+                                    <label for="existing-file">选择文件</label>
+                                    <div class="file-picker-row">
+                                        <select id="existing-file" class="form-select small-select">
+                                            <option value="">请选择</option>
+                                        </select>
+                                        <button class="btn btn-secondary compact-btn" type="button" onclick="loadExistingProfile()">加载</button>
+                                        <button id="delete-file-btn" class="btn btn-danger compact-btn" type="button" onclick="deleteExistingProfile()">删除</button>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="filename">保存文件名</label>
+                                    <input id="filename" class="form-input" placeholder="例如: mix_http_dns.py" value="mix_profile.py">
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="accordion">
+                            <button class="accordion-toggle" type="button" onclick="toggleAccordion(this)"><span>基础参数</span><span>展开 / 收起</span></button>
+                            <div class="accordion-body">
+                                <div class="form-group">
+                                    <label for="default-host">目标域名</label>
+                                    <input id="default-host" class="form-input" value="demo.local">
+                                </div>
+                                <div class="form-group">
+                                    <label for="ip-offset">IP 偏移量</label>
+                                    <input id="ip-offset" class="form-input" value="1.0.0.0">
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="accordion">
+                            <button class="accordion-toggle" type="button" onclick="toggleAccordion(this)"><span>IP 范围</span><span>展开 / 收起</span></button>
+                            <div class="accordion-body">
+                                <div class="form-group">
+                                    <label>客户端范围</label>
+                                    <div class="col2">
+                                        <input id="client-start" class="form-input" value="16.0.0.1">
+                                        <input id="client-end" class="form-input" value="16.0.0.254">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>服务端范围</label>
+                                    <div class="col2">
+                                        <input id="server-start" class="form-input" value="48.0.0.1">
+                                        <input id="server-end" class="form-input" value="48.0.0.254">
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="accordion">
+                            <button class="accordion-toggle" type="button" onclick="toggleAccordion(this)"><span>流量控制</span><span>展开 / 收起</span></button>
+                            <div class="accordion-body">
+                                <div class="form-group">
+                                    <label for="profile-astf-cps">总请求速率</label>
+                                    <input id="profile-astf-cps" class="form-input" type="number" min="0.1" step="0.1" value="14">
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </div>
+
+    <div id="editor-message" class="message"></div>
+
+    <div id="flow-detail-modal" class="modal-overlay">
+        <div class="detail-modal">
+            <div class="modal-head">
+                <div>
+                    <div class="modal-title">流详情编辑</div>
+                    <div class="modal-tip">点击工作台中的卡片后，在这里调整权重、端口、会话数和 payload。</div>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" type="button" onclick="closeFlowEditor()">关闭</button>
+                </div>
+            </div>
+            <div id="flow-detail-body"></div>
+        </div>
+    </div>
+
+    <div id="delete-confirm-modal" class="modal-overlay">
+        <div class="confirm-modal">
+            <div>
+                <div class="modal-title">确认删除</div>
+                <div class="modal-message" id="delete-modal-message">确认删除这个自定义 ASTF 文件吗？</div>
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn" type="button" onclick="hideDeleteConfirmModal()">取消</button>
+                <button class="modal-btn modal-btn-confirm" type="button" id="delete-modal-confirm-btn">确认删除</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="code-modal" class="modal-overlay">
+        <div class="code-modal">
+            <div class="modal-head">
+                <div>
+                    <div class="modal-title">源码编辑器</div>
+                    <div class="modal-tip">这里显示根据工作台配置生成的 ASTF Python 文件，你也可以直接手改后再保存。</div>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" type="button" onclick="generateTemplate(true)">重新生成</button>
+                    <button class="btn btn-secondary" type="button" onclick="closeCodeModal()">关闭</button>
+                </div>
+            </div>
+            <textarea id="profile-content" class="form-textarea" spellcheck="false"></textarea>
+        </div>
+    </div>
+
+<script>
+    const FIXED_PROFILE_NAME = 'SmartMixProfile';
+
+    const protocolCatalog = {
+        http: {
+            label: 'HTTP',
+            description: '',
+            defaults: {
+                server_port: 80,
+                weight: 40,
+                cps: 10,
+                repeat: 1,
+                delay_us: 0,
+                request_payload: 'GET /index.html HTTP/1.1\r\nHost: demo.local\r\nUser-Agent: TREX-WEB\r\n\r\n',
+                response_payload: 'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nhello'
+            }
+        },
+        dns: {
+            label: 'DNS',
+            description: '',
+            defaults: {
+                server_port: 53,
+                weight: 10,
+                cps: 4,
+                repeat: 1,
+                delay_us: 0,
+                request_payload: '',
+                response_payload: ''
+            }
+        },
+        mysql: {
+            label: 'MySQL',
+            description: '',
+            defaults: {
+                server_port: 3306,
+                weight: 25,
+                cps: 6,
+                repeat: 1,
+                delay_us: 100000,
+                request_payload: 'SELECT 1;\n',
+                response_payload: '\x01'
+            }
+        },
+        smtp: {
+            label: 'SMTP',
+            description: '',
+            defaults: {
+                server_port: 25,
+                weight: 25,
+                cps: 5,
+                repeat: 1,
+                delay_us: 150000,
+                request_payload: 'X-Custom: demo\r\n\r\npayload-body',
+                response_payload: '250 Custom accepted\r\n'
+            }
+        },
+        ftp: {
+            label: 'FTP',
+            description: '',
+            defaults: {
+                server_port: 21,
+                weight: 12,
+                cps: 4,
+                repeat: 1,
+                delay_us: 120000,
+                request_payload: 'RETR demo.txt\r\n',
+                response_payload: '150 Opening BINARY mode data connection\r\n226 Transfer complete\r\n'
+            }
+        },
+        redis: {
+            label: 'Redis',
+            description: '',
+            defaults: {
+                server_port: 6379,
+                weight: 12,
+                cps: 8,
+                repeat: 1,
+                delay_us: 50000,
+                request_payload: '*2\r\n$3\r\nGET\r\n$6\r\nuser:1\r\n',
+                response_payload: '$5\r\nvalue\r\n'
+            }
+        },
+        postgres: {
+            label: 'PostgreSQL',
+            description: '',
+            defaults: {
+                server_port: 5432,
+                weight: 14,
+                cps: 5,
+                repeat: 1,
+                delay_us: 90000,
+                request_payload: 'Q\x00\x00\x00\x0eSELECT 1;\x00',
+                response_payload: 'C\x00\x00\x00\x0dSELECT 1\x00Z\x00\x00\x00\x05I'
+            }
+        },
+        mqtt: {
+            label: 'MQTT',
+            description: '',
+            defaults: {
+                server_port: 1883,
+                weight: 10,
+                cps: 7,
+                repeat: 1,
+                delay_us: 70000,
+                request_payload: 'hello from trex',
+                response_payload: 'notify from trex'
+            }
+        },
+        sip: {
+            label: 'SIP',
+            description: '',
+            defaults: {
+                server_port: 5060,
+                weight: 10,
+                cps: 4,
+                repeat: 1,
+                delay_us: 130000,
+                request_payload: 'INVITE sip:user@demo.local SIP/2.0\r\nVia: SIP/2.0/UDP demo.local\r\nFrom: <sip:caller@demo.local>\r\nTo: <sip:user@demo.local>\r\n\r\n',
+                response_payload: 'SIP/2.0 200 OK\r\nVia: SIP/2.0/UDP demo.local\r\n\r\n'
+            }
+        },
+        rtsp: {
+            label: 'RTSP',
+            description: '',
+            defaults: {
+                server_port: 554,
+                weight: 8,
+                cps: 3,
+                repeat: 1,
+                delay_us: 160000,
+                request_payload: 'TREX/1.0',
+                response_payload: 'v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=TREX Demo\r\nm=video 0 RTP/AVP 96\r\na=control:streamid=0\r\n'
+            }
+        },
+        ldap: {
+            label: 'LDAP',
+            description: '',
+            defaults: {
+                server_port: 389,
+                weight: 8,
+                cps: 4,
+                repeat: 1,
+                delay_us: 110000,
+                request_payload: '',
+                response_payload: ''
+            }
+        },
+        pop3: {
+            label: 'POP3',
+            description: '',
+            defaults: {
+                server_port: 110,
+                weight: 8,
+                cps: 3,
+                repeat: 1,
+                delay_us: 140000,
+                request_payload: 'RETR 1\r\n',
+                response_payload: '+OK 120 octets\r\nhello from trex\r\n.\r\n'
+            }
+        },
+        imap: {
+            label: 'IMAP',
+            description: '',
+            defaults: {
+                server_port: 143,
+                weight: 8,
+                cps: 3,
+                repeat: 1,
+                delay_us: 140000,
+                request_payload: 'a004 FETCH 1 BODY[]\r\n',
+                response_payload: '* 1 FETCH (BODY[] {17}\r\nhello from trex\r\n)\r\na004 OK FETCH completed\r\n'
+            }
+        }
+    };
+
+    const protocolUiMeta = {
+        http: { icon: '🌐', group: 'web', groupLabel: 'Web', accent: 'accent-http', tint: 'protocol-web', targetLabel: '目标域名' },
+        dns: { icon: '📡', group: 'net', groupLabel: '基础设施', accent: 'accent-dns', tint: 'protocol-net', targetLabel: '解析目标' },
+        mysql: { icon: '🗄', group: 'db', groupLabel: '数据库', accent: 'accent-mysql', tint: 'protocol-db', targetLabel: '数据库' },
+        smtp: { icon: '✉', group: 'msg', groupLabel: '通信', accent: 'accent-smtp', tint: 'protocol-msg', targetLabel: '邮件域' },
+        ftp: { icon: '📁', group: 'msg', groupLabel: '通信', accent: 'accent-ftp', tint: 'protocol-msg', targetLabel: '文件服务' },
+        redis: { icon: '🧠', group: 'db', groupLabel: '数据库', accent: 'accent-redis', tint: 'protocol-db', targetLabel: '缓存节点' },
+        postgres: { icon: '🧮', group: 'db', groupLabel: '数据库', accent: 'accent-postgres', tint: 'protocol-db', targetLabel: '数据库' },
+        mqtt: { icon: '📶', group: 'net', groupLabel: '基础设施', accent: 'accent-mqtt', tint: 'protocol-net', targetLabel: '消息主题' },
+        sip: { icon: '📞', group: 'msg', groupLabel: '通信', accent: 'accent-sip', tint: 'protocol-net', targetLabel: '信令域' },
+        rtsp: { icon: '🎬', group: 'stream', groupLabel: '应用层', accent: 'accent-rtsp', tint: 'protocol-stream', targetLabel: '媒体地址' },
+        ldap: { icon: '🪪', group: 'net', groupLabel: '基础设施', accent: 'accent-ldap', tint: 'protocol-net', targetLabel: '目录服务' },
+        pop3: { icon: '📥', group: 'msg', groupLabel: '通信', accent: 'accent-pop3', tint: 'protocol-msg', targetLabel: '邮箱服务' },
+        imap: { icon: '📬', group: 'msg', groupLabel: '通信', accent: 'accent-imap', tint: 'protocol-msg', targetLabel: '邮箱服务' }
+    };
+    const protocolGroups = [
+        { key: 'web', label: '应用层', icon: '🌐' },
+        { key: 'db', label: '数据库', icon: '📦' },
+        { key: 'net', label: '基础设施', icon: '📡' },
+        { key: 'msg', label: '通信', icon: '✉' },
+        { key: 'stream', label: '流媒体', icon: '🎬' }
+    ];
+    let flows = [];
+    let flowSeq = 1;
+    let selectedFlowId = null;
+    let flowDraft = null;
+    let currentWorkbenchView = 'list';
+    let currentTopologyChartMode = 'pie';
+    let draggedFlowId = null;
+    let messageTimer = null;
+
+    function showMessage(type, message) {
+        const box = document.getElementById('editor-message');
+        if (messageTimer) {
+            clearTimeout(messageTimer);
+        }
+        box.className = 'message ' + type;
+        box.textContent = message;
+        requestAnimationFrame(() => {
+            box.classList.add('show');
+        });
+        messageTimer = setTimeout(() => {
+            box.classList.remove('show');
+        }, 3000);
+    }
+
+    function sanitizeClassName(name) {
+        const cleaned = (name || '').replace(/[^A-Za-z0-9_]/g, '');
+        return cleaned || 'SmartMixProfile';
+    }
+
+    function pyString(value) {
+        return JSON.stringify(String(value ?? ''));
+    }
+
+    function bytesExpr(value) {
+        return `${pyString(value)}.encode("latin-1")`;
+    }
+
+    function getProtocolLabel(protocol) {
+        return protocolCatalog[protocol]?.label || protocol.toUpperCase();
+    }
+
+    function getProtocolUi(protocol) {
+        return protocolUiMeta[protocol] || { icon: '•', group: 'web', groupLabel: '应用层', accent: 'accent-http', tint: 'protocol-web', targetLabel: '目标' };
+    }
+
+    function getFlowTarget(flow) {
+        if (['http', 'sip'].includes(flow.protocol)) return document.getElementById('default-host').value.trim() || 'demo.local';
+        if (flow.protocol === 'rtsp') return `rtsp://${document.getElementById('default-host').value.trim() || 'demo.local'}/stream`;
+        return `${flow.server_port || '-'} 端口`;
+    }
+
+    function createFlow(protocol) {
+        const defaults = protocolCatalog[protocol].defaults;
+        return {
+            id: `flow_${flowSeq++}`,
+            protocol,
+            name: `${getProtocolLabel(protocol)}_${flowSeq - 1}`,
+            server_port: defaults.server_port,
+            weight: defaults.weight,
+            cps: defaults.cps,
+            repeat: defaults.repeat,
+            delay_us: defaults.delay_us,
+            request_payload: defaults.request_payload,
+            response_payload: defaults.response_payload,
+        };
+    }
+
+    function addFlow(protocol) {
+        flows.push(createFlow(protocol));
+        renderFlows();
+        generateTemplate(false);
+        showMessage('success', `已添加 ${getProtocolLabel(protocol)} 流。`);
+    }
+
+    function removeFlow(id) {
+        flows = flows.filter(flow => flow.id !== id);
+        if (selectedFlowId === id) {
+            selectedFlowId = null;
+            closeFlowEditor();
+        }
+        renderFlows();
+        generateTemplate(false);
+    }
+
+    function cloneFlow(id) {
+        const source = flows.find(flow => flow.id === id);
+        if (!source) return;
+        const copy = { ...source, id: `flow_${flowSeq++}`, name: `${source.name}_copy` };
+        flows.push(copy);
+        selectedFlowId = copy.id;
+        renderFlows();
+        generateTemplate(false);
+    }
+
+    function reorderFlowBeforeTarget(fromIndex, targetIndex) {
+        if (fromIndex === targetIndex || fromIndex < 0 || targetIndex < 0 || fromIndex >= flows.length || targetIndex >= flows.length) {
+            return false;
+        }
+
+        const [item] = flows.splice(fromIndex, 1);
+        const insertIndex = fromIndex < targetIndex ? targetIndex - 1 : targetIndex;
+        flows.splice(insertIndex, 0, item);
+        return true;
+    }
+
+    function swapFlowWithNeighbor(index, direction) {
+        const target = index + direction;
+        if (index < 0 || target < 0 || index >= flows.length || target >= flows.length) {
+            return false;
+        }
+
+        [flows[index], flows[target]] = [flows[target], flows[index]];
+        return true;
+    }
+
+    function moveFlow(id, direction) {
+        const index = flows.findIndex(flow => flow.id === id);
+        if (!swapFlowWithNeighbor(index, direction)) return;
+        renderFlows();
+        generateTemplate(false);
+    }
+
+    function updateFlow(id, field, value) {
+        const flow = flows.find(item => item.id === id);
+        if (!flow) return;
+        if (['server_port', 'weight', 'cps', 'repeat', 'delay_us'].includes(field)) {
+            flow[field] = value === '' ? '' : Number(value);
+        } else {
+            flow[field] = value;
+        }
+        updateSummary();
+        generateTemplate(false);
+        renderFlows();
+    }
+
+    function updateFlowDraft(field, value) {
+        if (!flowDraft) return;
+        if (['server_port', 'weight', 'cps', 'repeat', 'delay_us'].includes(field)) {
+            flowDraft[field] = value === '' ? '' : Number(value);
+        } else {
+            flowDraft[field] = value;
+        }
+    }
+
+    function saveFlowDraft() {
+        if (!selectedFlowId || !flowDraft) return;
+        const flow = flows.find(item => item.id === selectedFlowId);
+        if (!flow) return;
+        Object.assign(flow, flowDraft);
+        updateSummary();
+        generateTemplate(false);
+        renderFlows();
+        closeFlowEditor();
+        showMessage('success', `已保存 ${getProtocolLabel(flow.protocol)} 流配置。`);
+    }
+
+
+    function deleteSelectedFlowFromEditor() {
+        if (!selectedFlowId) return;
+        const flow = flows.find(item => item.id === selectedFlowId);
+        if (!flow) return;
+        removeFlow(selectedFlowId);
+        showMessage('success', `已删除 ${getProtocolLabel(flow.protocol)} 流配置。`);
+    }
+
+    function clearFlows() {
+        flows = [];
+        selectedFlowId = null;
+        closeFlowEditor();
+        renderFlows();
+        generateTemplate(false);
+        showMessage('success', '已清空当前混合流配置。');
+    }
+
+    function updateSummary() {
+        document.getElementById('weight-total').textContent = flows.reduce((sum, item) => sum + (Number(item.weight) || 0), 0);
+        document.getElementById('cps-total').textContent = flows.reduce((sum, item) => sum + (Number(item.cps) || 0), 0).toFixed(1).replace(/\.0$/, '');
+        document.getElementById('protocol-count').textContent = new Set(flows.map(item => item.protocol)).size;
+    }
+
+    function toggleAccordion(button) {
+        button.parentElement.classList.toggle('open');
+    }
+
+    function renderProtocolLibrary() {
+        const container = document.getElementById('protocol-grid');
+        container.innerHTML = protocolGroups.map(group => {
+            const items = Object.entries(protocolCatalog).filter(([key]) => getProtocolUi(key).group === group.key);
+            if (!items.length) return '';
+            return `
+                <section class="protocol-group">
+                    <div class="protocol-group-title"><span>${group.icon}</span><span>${group.label}</span></div>
+                    <div class="protocol-group-list">
+                        ${items.map(([key, item]) => {
+                            const ui = getProtocolUi(key);
+                            return `
+                                <div class="protocol-card" draggable="true" onclick="addFlow('${key}')" ondragstart="handleProtocolDragStart(event, '${key}')">
+                                    <div class="protocol-icon ${ui.tint}">${ui.icon}</div>
+                                    <div class="protocol-meta">
+                                        <div class="protocol-name">${item.label}</div>
+                                        <div class="protocol-role">${group.label} / 点击或拖拽到画布</div>
+                                    </div>
+                                    <div class="protocol-add">添加</div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </section>
+            `;
+        }).join('');
+    }
+
+    function handleProtocolDragStart(event, protocol) {
+        event.dataTransfer.setData('text/plain', JSON.stringify({ type: 'protocol', protocol }));
+    }
+
+    function toggleTrashZone(visible) {
+        const zone = document.getElementById('trash-drop-zone');
+        if (!zone) return;
+        zone.classList.toggle('active', visible);
+        if (!visible) {
+            zone.classList.remove('is-over');
+        }
+    }
+
+    function handleFlowDragStart(event, id) {
+        draggedFlowId = id;
+        event.dataTransfer.setData('text/plain', JSON.stringify({ type: 'flow', id }));
+        event.dataTransfer.effectAllowed = 'move';
+        event.currentTarget.classList.add('dragging');
+        toggleTrashZone(true);
+    }
+
+    function handleFlowDragEnd(event) {
+        event.currentTarget.classList.remove('dragging');
+        draggedFlowId = null;
+        toggleTrashZone(false);
+    }
+
+    function handleTrashDragEnter(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!draggedFlowId) return;
+        const zone = document.getElementById('trash-drop-zone');
+        if (zone) zone.classList.add('active', 'is-over');
+    }
+
+    function handleTrashDragOver(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!draggedFlowId) return;
+        event.dataTransfer.dropEffect = 'move';
+        const zone = document.getElementById('trash-drop-zone');
+        if (zone) zone.classList.add('active', 'is-over');
+    }
+
+    function handleTrashDragLeave(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.currentTarget.classList.remove('is-over');
+    }
+
+    function handleTrashDrop(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        const raw = event.dataTransfer.getData('text/plain');
+        if (!raw) return;
+        try {
+            const data = JSON.parse(raw);
+            if (data.type !== 'flow' || !data.id) return;
+            removeFlow(data.id);
+            showMessage('success', '已删除流配置。');
+        } catch (error) {
+        } finally {
+            toggleTrashZone(false);
+        }
+    }
+
+    function handleCanvasDragOver(event) {
+        event.preventDefault();
+    }
+
+    function handleCanvasDrop(event) {
+        event.preventDefault();
+        const raw = event.dataTransfer.getData('text/plain');
+        if (!raw) return;
+        try {
+            const data = JSON.parse(raw);
+            if (data.type === 'protocol' && data.protocol) {
+                addFlow(data.protocol);
+            }
+        } catch (error) {
+        }
+    }
+
+    function handleFlowDrop(event, targetId) {
+        event.preventDefault();
+        event.stopPropagation();
+        const raw = event.dataTransfer.getData('text/plain');
+        if (!raw) return;
+        try {
+            const data = JSON.parse(raw);
+            if (data.type !== 'flow' || !data.id || data.id === targetId) return;
+            const from = flows.findIndex(flow => flow.id === data.id);
+            const to = flows.findIndex(flow => flow.id === targetId);
+            if (!reorderFlowBeforeTarget(from, to)) return;
+            renderFlows();
+            generateTemplate(false);
+        } catch (error) {
+        } finally {
+            const zone = document.getElementById('trash-drop-zone');
+            if (zone) zone.classList.remove('is-over');
+        }
+    }
+
+    function setWorkbenchView(view) {
+        currentWorkbenchView = view;
+        document.getElementById('list-view-btn').classList.toggle('active', view === 'list');
+        document.getElementById('topology-view-btn').classList.toggle('active', view === 'topology');
+        document.getElementById('flow-list').style.display = view === 'list' ? 'grid' : 'none';
+        document.getElementById('topology-view').classList.toggle('active', view === 'topology');
+        if (view === 'topology') renderTopologyView();
+    }
+
+    function setTopologyChartMode(mode) {
+        currentTopologyChartMode = mode;
+        if (currentWorkbenchView === 'topology') {
+            renderTopologyView();
+        }
+    }
+
+    function renderTopologyView() {
+        const container = document.getElementById('topology-view');
+        if (!flows.length) {
+            container.innerHTML = '<div class="empty-state"><strong>拖拽左侧协议到这里</strong><span>切换到图表显示后，会看到中心图表以及对应的协议列表。</span></div>';
+            return;
+        }
+
+        const colorForIndex = (index) => {
+            const hue = (index * 137.508) % 360;
+            return `hsl(${hue.toFixed(1)} 78% 58%)`;
+        };
+        const totalWeight = flows.reduce((sum, flow) => sum + Math.max(Number(flow.weight) || 0, 0), 0);
+        const normalizedTotal = totalWeight > 0 ? totalWeight : flows.length;
+        const pieCenterX = 240;
+        const pieCenterY = 240;
+        const pieRadius = 158;
+
+        const chartItems = flows
+            .map((flow) => {
+                const rawWeight = Math.max(Number(flow.weight) || 0, 0);
+                const shareBase = totalWeight > 0 ? rawWeight : 1;
+                const share = normalizedTotal > 0 ? (shareBase / normalizedTotal) : 0;
+                return {
+                    id: flow.id,
+                    protocol: getProtocolLabel(flow.protocol),
+                    rawWeight,
+                    share,
+                    percentage: (share * 100).toFixed(1)
+                };
+            })
+            .sort((a, b) => b.share - a.share || a.protocol.localeCompare(b.protocol, 'zh-CN'))
+            .map((item, index) => ({
+                ...item,
+                color: colorForIndex(index)
+            }));
+
+        let currentAngle = -Math.PI / 2;
+        chartItems.forEach((item, index) => {
+            const angle = item.share * Math.PI * 2;
+            item.startAngle = currentAngle;
+            item.endAngle = index === chartItems.length - 1 ? (Math.PI * 1.5) : (currentAngle + angle);
+            currentAngle = item.endAngle;
+        });
+
+        const polarToPoint = (angle, r) => ({
+            x: pieCenterX + Math.cos(angle) * r,
+            y: pieCenterY + Math.sin(angle) * r
+        });
+
+        const slicePath = (startAngle, endAngle) => {
+            const start = polarToPoint(startAngle, pieRadius);
+            const end = polarToPoint(endAngle, pieRadius);
+            const largeArcFlag = endAngle - startAngle > Math.PI ? 1 : 0;
+            return `M ${pieCenterX} ${pieCenterY} L ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${pieRadius} ${pieRadius} 0 ${largeArcFlag} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)} Z`;
+        };
+
+        const pieSvg = `
+            <svg class="chart-svg" viewBox="0 0 480 480" role="img" aria-label="ASTF 协议流量占比饼状图">
+                ${chartItems.map((item) => `
+                    <path class="chart-slice" data-flow-id="${item.id}" d="${slicePath(item.startAngle, item.endAngle)}" fill="${item.color}"></path>
+                `).join('')}
+            </svg>
+        `;
+
+        const barChartHeight = 336;
+        const barChartWidth = 520;
+        const barLeft = 56;
+        const barBottom = 258;
+        const barTop = 20;
+        const barUsableHeight = barBottom - barTop;
+        const barCount = Math.max(chartItems.length, 1);
+        const slotWidth = (barChartWidth - barLeft - 24) / barCount;
+        const barWidth = Math.max(14, Math.min(30, slotWidth * 0.56));
+        const values = chartItems.map((item) => parseFloat(item.percentage));
+        const rawMin = Math.min(...values);
+        const rawMax = Math.max(...values);
+        const spread = Math.max(rawMax - rawMin, 1);
+        const pad = Math.max(spread * 0.18, 2);
+        const axisMin = Math.max(0, Math.floor((rawMin - pad) / 2) * 2);
+        let axisMax = Math.ceil((rawMax + pad) / 2) * 2;
+        if (axisMax <= axisMin) axisMax = axisMin + 4;
+        const axisRange = axisMax - axisMin;
+        const tickCount = 4;
+        const ticks = Array.from({ length: tickCount + 1 }, (_, i) => axisMin + (axisRange / tickCount) * i);
+        const valueToY = (value) => barBottom - ((value - axisMin) / axisRange) * barUsableHeight;
+        const barSvg = `
+            <svg class="chart-svg" viewBox="0 0 520 336" role="img" aria-label="ASTF 协议流量占比柱状图">
+                <line class="chart-axis" x1="${barLeft}" y1="${barBottom}" x2="492" y2="${barBottom}"></line>
+                <line class="chart-axis" x1="${barLeft}" y1="${barTop}" x2="${barLeft}" y2="${barBottom}"></line>
+                ${ticks.map((tick) => {
+                    const y = valueToY(tick);
+                    return `
+                        <g>
+                            <line class="chart-grid-line" x1="${barLeft}" y1="${y.toFixed(2)}" x2="492" y2="${y.toFixed(2)}"></line>
+                            <text class="chart-axis-label" x="${barLeft - 10}" y="${(y + 4).toFixed(2)}" text-anchor="end">${tick.toFixed(0)}%</text>
+                        </g>
+                    `;
+                }).join('')}
+                ${chartItems.map((item, index) => {
+                    const x = barLeft + (index * slotWidth) + ((slotWidth - barWidth) / 2);
+                    const value = parseFloat(item.percentage);
+                    const y = valueToY(value);
+                    const barHeight = Math.max(8, barBottom - y);
+                    const barLabel = item.protocol.length > 5 ? `${item.protocol.slice(0, 4)}..` : item.protocol;
+                    return `
+                        <g data-flow-id="${item.id}" class="chart-bar-group">
+                            <rect class="chart-bar" data-flow-id="${item.id}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${barWidth.toFixed(2)}" height="${barHeight.toFixed(2)}" rx="8" fill="${item.color}"></rect>
+                            <text class="chart-bar-value" x="${(x + barWidth / 2).toFixed(2)}" y="${(y - 8).toFixed(2)}" text-anchor="middle">${item.percentage}%</text>
+                            <text class="chart-bar-name" x="${(x + barWidth / 2).toFixed(2)}" y="${(barBottom + 18).toFixed(2)}" text-anchor="middle">${escapeHtml(barLabel)}</text>
+                        </g>
+                    `;
+                }).join('')}
+            </svg>
+        `;
+
+        const legendHtml = chartItems.map((item) => `
+            <div class="chart-legend-item" data-flow-id="${item.id}" title="${escapeHtml(item.protocol)} ${item.percentage}%">
+                <span class="chart-legend-dot" style="background:${item.color};"></span>
+                <span class="chart-legend-name">${escapeHtml(item.protocol)}</span>
+            </div>
+        `).join('');
+
+        const initialItem = chartItems[0];
+        const legendClass = chartItems.length > 10 ? 'chart-legend two-column' : 'chart-legend';
+        container.innerHTML = `
+            <div class="chart-wrapper">
+                <div class="chart-toolbar">
+                    <div class="chart-mode-switch">
+                        <button class="chart-mode-btn ${currentTopologyChartMode === 'pie' ? 'active' : ''}" type="button" onclick="setTopologyChartMode('pie')">饼状图</button>
+                        <button class="chart-mode-btn ${currentTopologyChartMode === 'bar' ? 'active' : ''}" type="button" onclick="setTopologyChartMode('bar')">柱状图</button>
+                    </div>
+                </div>
+                <div class="chart-main">
+                    <div class="chart-hover-card" id="chart-hover-card">
+                        <div class="chart-hover-name" id="chart-hover-name">${escapeHtml(initialItem.protocol)}</div>
+                        <div class="chart-hover-share" id="chart-hover-share">占比 ${initialItem.percentage}% · ${initialItem.rawWeight} / ${normalizedTotal}</div>
+                    </div>
+                    ${currentTopologyChartMode === 'bar' ? barSvg.replace('class="chart-svg"', 'class="chart-svg chart-svg-bar"') : pieSvg.replace('class="chart-svg"', 'class="chart-svg chart-svg-pie"')}
+                </div>
+                <div class="${legendClass}" id="chart-legend">
+                    ${legendHtml}
+                </div>
+            </div>
+        `;
+
+        const pieces = Array.from(container.querySelectorAll('.chart-slice, .chart-bar'));
+        const legendItems = Array.from(container.querySelectorAll('.chart-legend-item'));
+        const hoverName = document.getElementById('chart-hover-name');
+        const hoverShare = document.getElementById('chart-hover-share');
+
+        const setActiveItem = (flowId) => {
+            const active = chartItems.find((item) => item.id === flowId) || chartItems[0];
+            if (!active) return;
+            hoverName.textContent = active.protocol;
+            hoverShare.textContent = `占比 ${active.percentage}% · ${active.rawWeight} / ${normalizedTotal}`;
+            pieces.forEach((el) => {
+                const isActive = el.dataset.flowId === active.id;
+                el.classList.toggle('is-active', isActive);
+                el.classList.toggle('is-dimmed', !isActive);
+            });
+            legendItems.forEach((el) => {
+                const isActive = el.dataset.flowId === active.id;
+                el.classList.toggle('is-active', isActive);
+                el.classList.toggle('is-dimmed', !isActive);
+            });
+        };
+
+        const resetActiveItem = () => setActiveItem(chartItems[0].id);
+
+        pieces.forEach((el) => {
+            el.addEventListener('mouseenter', () => setActiveItem(el.dataset.flowId));
+            el.addEventListener('click', () => openFlowEditor(el.dataset.flowId));
+        });
+        legendItems.forEach((el) => {
+            el.addEventListener('mouseenter', () => setActiveItem(el.dataset.flowId));
+            el.addEventListener('click', () => openFlowEditor(el.dataset.flowId));
+        });
+        container.addEventListener('mouseleave', resetActiveItem);
+        resetActiveItem();
+    }
+
+    function renderFlows() {
+        const container = document.getElementById('flow-list');
+        updateSummary();
+        if (!flows.length) {
+            container.innerHTML = '<div class="empty-state"><strong>拖拽左侧协议到这里开始构建流量</strong><span>这里不是配置列表，而是你的流量画布。先添加协议，再点击卡片补全参数。</span></div>';
+            renderTopologyView();
+            return;
+        }
+
+        container.innerHTML = flows.map((flow) => {
+            const ui = getProtocolUi(flow.protocol);
+            return `
+                <div class="flow-card ${selectedFlowId === flow.id ? 'active' : ''} ${ui.accent}" draggable="true" onclick="openFlowEditor('${flow.id}')" ondragstart="handleFlowDragStart(event, '${flow.id}')" ondragend="handleFlowDragEnd(event)" ondragover="event.preventDefault()" ondrop="handleFlowDrop(event, '${flow.id}')">
+                    <div class="flow-card-top">
+                        <div class="flow-card-head">
+                            <div class="flow-icon ${ui.tint}">${ui.icon}</div>
+                            <div class="flow-card-title">${getProtocolLabel(flow.protocol)}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+        renderTopologyView();
+    }
+
+    function renderFlowEditor(flow) {
+        if (!flow) {
+            document.getElementById('flow-detail-body').innerHTML = '<div class="empty-state">未找到当前流。</div>';
+            return;
+        }
+        flowDraft = { ...flow };
+        document.getElementById('flow-detail-body').innerHTML = `
+            <div class="detail-grid">
+                <div class="form-group">
+                    <label>协议</label>
+                    <input class="form-input" value="${getProtocolLabel(flow.protocol)}" disabled>
+                </div>
+                <div class="form-group">
+                    <label>流名称</label>
+                    <input class="form-input" value="${escapeHtml(flow.name)}" oninput="updateFlowDraft('name', this.value)">
+                </div>
+                <div class="form-group">
+                    <label>流量权重</label>
+                    <input class="form-input" type="number" value="${flow.weight ?? ''}" oninput="updateFlowDraft('weight', this.value)">
+                </div>
+                <div class="form-group">
+                    <label>每秒会话数</label>
+                    <input class="form-input" type="number" step="0.1" value="${flow.cps ?? ''}" oninput="updateFlowDraft('cps', this.value)">
+                </div>
+                <div class="form-group">
+                    <label>服务端端口</label>
+                    <input class="form-input" type="number" value="${flow.server_port ?? ''}" oninput="updateFlowDraft('server_port', this.value)">
+                </div>
+                <div class="form-group">
+                    <label>重复次数</label>
+                    <input class="form-input" type="number" value="${flow.repeat ?? ''}" oninput="updateFlowDraft('repeat', this.value)">
+                </div>
+                <div class="form-group full">
+                    <label>请求间隔(微秒)</label>
+                    <input class="form-input" type="number" value="${flow.delay_us ?? ''}" oninput="updateFlowDraft('delay_us', this.value)">
+                </div>
+                <div class="form-group full">
+                    <label>请求 Payload</label>
+                    <textarea class="form-textarea payload-textarea" oninput="updateFlowDraft('request_payload', this.value)">${escapeHtml(flow.request_payload)}</textarea>
+                </div>
+                <div class="form-group full">
+                    <label>响应 Payload</label>
+                    <textarea class="form-textarea payload-textarea" oninput="updateFlowDraft('response_payload', this.value)">${escapeHtml(flow.response_payload)}</textarea>
+                </div>
+                <div class="form-group full" style="display:flex; justify-content:space-between; gap:10px; margin-top:6px; flex-wrap:wrap;">
+                    <button class="btn btn-danger" type="button" onclick="deleteSelectedFlowFromEditor()">删除当前流</button>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
+                        <button class="btn btn-secondary" type="button" onclick="closeFlowEditor()">取消</button>
+                        <button class="btn" type="button" onclick="saveFlowDraft()">保存</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function openFlowEditor(id) {
+        selectedFlowId = id;
+        const flow = flows.find(item => item.id === id);
+        renderFlows();
+        renderFlowEditor(flow);
+        document.getElementById('flow-detail-modal').classList.add('active');
+    }
+
+    function closeFlowEditor() {
+        flowDraft = null;
+        document.getElementById('flow-detail-modal').classList.remove('active');
+    }
+
+    function escapeHtml(text) {
+        return String(text ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function applyDefaultHost(value, defaultHost) {
+        if (!value) return value;
+        return String(value).replace(/demo\.local/g, defaultHost || 'demo.local');
+    }
+
+    function flowPython(flow, index, defaultHost) {
+        const requestPayload = applyDefaultHost(flow.request_payload || '', defaultHost);
+        const responsePayload = applyDefaultHost(flow.response_payload || '', defaultHost);
+        const reqExpr = bytesExpr(requestPayload);
+        const respExpr = bytesExpr(responsePayload);
+        const delayLine = Number(flow.delay_us) > 0 ? `            prog_c.delay(${Number(flow.delay_us)})\n` : '';
+        const repeat = Math.max(1, Number(flow.repeat) || 1);
+        const tgName = `${getProtocolLabel(flow.protocol)}_${index + 1}`;
+        const extraExchange = `            if request_payload:\n                prog_c.send(request_payload)\n                prog_s.recv(len(request_payload))\n            if response_payload:\n                prog_s.send(response_payload)\n                prog_c.recv(len(response_payload))\n`;
+
+        let protocolBody = '';
+
+        switch (flow.protocol) {
+            case 'dns':
+                protocolBody = `        dns_query = bytes.fromhex("001c1234010000010000000000000464656d6f056c6f63616c0000010001")\n        dns_response = bytes.fromhex("002c1234818000010001000000000464656d6f056c6f63616c0000010001c00c000100010000003c000401010101")\n\n        for _ in range(${repeat}):\n            prog_c.send(dns_query)\n            prog_s.recv(len(dns_query))\n            prog_s.send(dns_response)\n            prog_c.recv(len(dns_response))\n${delayLine}${extraExchange}`;
+                break;
+            case 'mysql':
+                protocolBody = `        server_greeting = bytes.fromhex("4a0000000a352e372e33312d747265780001000000616263646566676800fff7210200ff8115000000000000000000696a6b6c6d6e6f7071727374006d7973716c5f6e61746976655f70617373776f726400")\n        client_login = bytes.fromhex("3f00000185a6ff0100000001210000000000000000000000000000000000000000000064656d6f000074726578006d7973716c5f6e61746976655f70617373776f726400")\n        server_ok = bytes.fromhex("0700000200000002000000")\n        query_packet = bytes.fromhex("0d00000003") + b"SELECT 1;"\n        result_packet = bytes.fromhex("01000001010700000200000002000000")\n\n        for _ in range(${repeat}):\n            prog_s.send(server_greeting)\n            prog_c.recv(len(server_greeting))\n            prog_c.send(client_login)\n            prog_s.recv(len(client_login))\n            prog_s.send(server_ok)\n            prog_c.recv(len(server_ok))\n            prog_c.send(query_packet)\n            prog_s.recv(len(query_packet))\n            prog_s.send(result_packet)\n            prog_c.recv(len(result_packet))\n${delayLine}${extraExchange}`;
+                break;
+            case 'smtp':
+                protocolBody = `        host_name = ${pyString(defaultHost)}.encode("latin-1")
+        server_banner = b"220 " + host_name + b" ESMTP Service Ready\\r\\n"
+        protocol_request = b"EHLO " + host_name + b"\\r\\nMAIL FROM:<trex@test.local>\\r\\nRCPT TO:<user@test.local>\\r\\nDATA\\r\\nSubject: TREX\\r\\n\\r\\nhello\\r\\n.\\r\\nQUIT\\r\\n"
+        protocol_response = b"250-" + host_name + b" Hello\\r\\n250 AUTH PLAIN LOGIN\\r\\n250 OK\\r\\n354 End data with <CR><LF>.<CR><LF>\\r\\n250 Queued as 12345\\r\\n221 Bye\\r\\n"
+
+        for _ in range(${repeat}):
+            prog_s.send(server_banner)
+            prog_c.recv(len(server_banner))
+            prog_c.send(protocol_request)
+            prog_s.recv(len(protocol_request))
+            prog_s.send(protocol_response)
+            prog_c.recv(len(protocol_response))
+${delayLine}${extraExchange}`;
+                break;
+            case 'ftp':
+                protocolBody = `        server_banner = b"220 FTP Server Ready\\r\\n"\n        protocol_request = b"USER demo\\r\\nPASS 123456\\r\\nTYPE I\\r\\nPASV\\r\\nLIST\\r\\nQUIT\\r\\n"\n        protocol_response = b"331 Password required\\r\\n230 Login successful\\r\\n200 Type set to I\\r\\n227 Entering Passive Mode (127,0,0,1,195,80)\\r\\n150 Opening ASCII mode data connection\\r\\n226 Transfer complete\\r\\n221 Goodbye\\r\\n"\n\n        for _ in range(${repeat}):\n            prog_s.send(server_banner)\n            prog_c.recv(len(server_banner))\n            prog_c.send(protocol_request)\n            prog_s.recv(len(protocol_request))\n            prog_s.send(protocol_response)\n            prog_c.recv(len(protocol_response))\n${delayLine}${extraExchange}`;
+                break;
+            case 'redis':
+                protocolBody = `        protocol_request = b"*1\\r\\n$4\\r\\nPING\\r\\n"\n        protocol_response = b"+PONG\\r\\n"\n\n        for _ in range(${repeat}):\n            prog_c.send(protocol_request)\n            prog_s.recv(len(protocol_request))\n            prog_s.send(protocol_response)\n            prog_c.recv(len(protocol_response))\n${delayLine}${extraExchange}`;
+                break;
+            case 'postgres':
+                protocolBody = `        startup_packet = bytes.fromhex("0000002100030000757365720064656d6f0064617461626173650064656d6f0000")\n        auth_ok = bytes.fromhex("520000000800000000")\n        ready_for_query = bytes.fromhex("5a0000000549")\n        simple_query = bytes.fromhex("510000000e") + b"SELECT 1;" + bytes.fromhex("00")\n        query_result = bytes.fromhex("54000000210001636f6c310000000000000000000000000017ffffffff0000440000000b000131430000000d53454c4543542031005a0000000549")\n\n        for _ in range(${repeat}):\n            prog_c.send(startup_packet)\n            prog_s.recv(len(startup_packet))\n            prog_s.send(auth_ok)\n            prog_c.recv(len(auth_ok))\n            prog_s.send(ready_for_query)\n            prog_c.recv(len(ready_for_query))\n            prog_c.send(simple_query)\n            prog_s.recv(len(simple_query))\n            prog_s.send(query_result)\n            prog_c.recv(len(query_result))\n${delayLine}${extraExchange}`;
+                break;
+            case 'mqtt':
+                protocolBody = `        def mqtt_rl(length):
+            encoded = bytearray()
+            while True:
+                digit = length % 128
+                length //= 128
+                if length > 0:
+                    digit |= 0x80
+                encoded.append(digit)
+                if length == 0:
+                    break
+            return bytes(encoded)
+
+        topic = b"/demo"
+        client_id = b"trex-web"
+        client_publish_body = request_payload or b"hello from trex"
+        server_publish_body = response_payload or b"notify from trex"
+
+        connect_var = bytes.fromhex("00044d5154540402003c") + len(client_id).to_bytes(2, "big") + client_id
+        connect_packet = bytes.fromhex("10") + mqtt_rl(len(connect_var)) + connect_var
+        connack_packet = bytes.fromhex("20020000")
+
+        subscribe_payload = len(topic).to_bytes(2, "big") + topic + bytes.fromhex("00")
+        subscribe_var = bytes.fromhex("0001") + subscribe_payload
+        subscribe_packet = bytes.fromhex("82") + mqtt_rl(len(subscribe_var)) + subscribe_var
+        suback_packet = bytes.fromhex("9003000100")
+
+        publish_client_var = len(topic).to_bytes(2, "big") + topic + bytes.fromhex("0002") + client_publish_body
+        publish_client_packet = bytes.fromhex("32") + mqtt_rl(len(publish_client_var)) + publish_client_var
+        puback_client_packet = bytes.fromhex("40020002")
+
+        publish_server_var = len(topic).to_bytes(2, "big") + topic + bytes.fromhex("0003") + server_publish_body
+        publish_server_packet = bytes.fromhex("32") + mqtt_rl(len(publish_server_var)) + publish_server_var
+        puback_server_packet = bytes.fromhex("40020003")
+
+        pingreq_packet = bytes.fromhex("c000")
+        pingresp_packet = bytes.fromhex("d000")
+
+        for _ in range(${repeat}):
+            prog_c.send(connect_packet)
+            prog_s.recv(len(connect_packet))
+            prog_s.send(connack_packet)
+            prog_c.recv(len(connack_packet))
+            prog_c.send(subscribe_packet)
+            prog_s.recv(len(subscribe_packet))
+            prog_s.send(suback_packet)
+            prog_c.recv(len(suback_packet))
+            prog_c.send(publish_client_packet)
+            prog_s.recv(len(publish_client_packet))
+            prog_s.send(puback_client_packet)
+            prog_c.recv(len(puback_client_packet))
+            prog_s.send(publish_server_packet)
+            prog_c.recv(len(publish_server_packet))
+            prog_c.send(puback_server_packet)
+            prog_s.recv(len(puback_server_packet))
+            prog_c.send(pingreq_packet)
+            prog_s.recv(len(pingreq_packet))
+            prog_s.send(pingresp_packet)
+            prog_c.recv(len(pingresp_packet))
+${delayLine}`;
+                break;
+            case 'ldap':
+                protocolBody = `        bind_request = bytes.fromhex("301d02010160180201030408636e3d61646d696e800870617373776f7264")\n        bind_response = bytes.fromhex("300c02010161070a010004000400")\n        search_request = bytes.fromhex("302c0201026327041164633d64656d6f2c64633d6c6f63616c0a01000a0100020100020100010100870b6f626a656374436c6173733000")\n        search_done = bytes.fromhex("300c02010265070a010004000400")\n\n        for _ in range(${repeat}):\n            prog_c.send(bind_request)\n            prog_s.recv(len(bind_request))\n            prog_s.send(bind_response)\n            prog_c.recv(len(bind_response))\n            prog_c.send(search_request)\n            prog_s.recv(len(search_request))\n            prog_s.send(search_done)\n            prog_c.recv(len(search_done))\n${delayLine}${extraExchange}`;
+                break;
+            case 'pop3':
+                protocolBody = `        server_banner = b"+OK POP3 server ready\\r\\n"\n        protocol_request = b"USER demo\\r\\nPASS secret\\r\\nSTAT\\r\\nQUIT\\r\\n"\n        protocol_response = b"+OK user accepted\\r\\n+OK maildrop has 2 messages\\r\\n+OK bye\\r\\n"\n\n        for _ in range(${repeat}):\n            prog_s.send(server_banner)\n            prog_c.recv(len(server_banner))\n            prog_c.send(protocol_request)\n            prog_s.recv(len(protocol_request))\n            prog_s.send(protocol_response)\n            prog_c.recv(len(protocol_response))\n${delayLine}${extraExchange}`;
+                break;
+            case 'imap':
+                protocolBody = `        server_banner = b"* OK IMAP4 ready\\r\\n"\n        protocol_request = b"a001 LOGIN demo secret\\r\\na002 SELECT INBOX\\r\\na003 LOGOUT\\r\\n"\n        protocol_response = b"a001 OK LOGIN completed\\r\\n* 2 EXISTS\\r\\na002 OK [READ-WRITE] SELECT completed\\r\\n* BYE LOGOUT Requested\\r\\n"\n\n        for _ in range(${repeat}):\n            prog_s.send(server_banner)\n            prog_c.recv(len(server_banner))\n            prog_c.send(protocol_request)\n            prog_s.recv(len(protocol_request))\n            prog_s.send(protocol_response)\n            prog_c.recv(len(protocol_response))\n${delayLine}${extraExchange}`;
+                break;
+            case 'http':
+            case 'sip':
+                protocolBody = `        for _ in range(${repeat}):
+            prog_c.send(request_payload)
+            prog_s.recv(len(request_payload))
+            prog_s.send(response_payload)
+            prog_c.recv(len(response_payload))
+${delayLine}`;
+                break;
+            case 'rtsp':
+                protocolBody = `        user_agent = request_payload or b"TREX/1.0"
+        sdp_body = response_payload or b"v=0\\r\\no=- 0 0 IN IP4 127.0.0.1\\r\\ns=TREX Demo\\r\\nm=video 0 RTP/AVP 96\\r\\na=control:streamid=0\\r\\n"
+        host_name = ${pyString(defaultHost)}.encode("latin-1")
+        stream_uri = b"rtsp://" + host_name + b"/stream"
+        track_uri = b"rtsp://" + host_name + b"/stream/trackID=1"
+
+        options_req = b"OPTIONS " + stream_uri + b" RTSP/1.0\\r\\nCSeq: 1\\r\\nUser-Agent: " + user_agent + b"\\r\\n\\r\\n"
+        options_resp = b"RTSP/1.0 200 OK\\r\\nCSeq: 1\\r\\nPublic: OPTIONS, DESCRIBE, SETUP, PLAY\\r\\n\\r\\n"
+
+        describe_req = b"DESCRIBE " + stream_uri + b" RTSP/1.0\\r\\nCSeq: 2\\r\\nAccept: application/sdp\\r\\nUser-Agent: " + user_agent + b"\\r\\n\\r\\n"
+        describe_resp = b"RTSP/1.0 200 OK\\r\\nCSeq: 2\\r\\nContent-Type: application/sdp\\r\\nContent-Length: " + str(len(sdp_body)).encode("ascii") + b"\\r\\n\\r\\n" + sdp_body
+
+        setup_req = b"SETUP " + track_uri + b" RTSP/1.0\\r\\nCSeq: 3\\r\\nTransport: RTP/AVP/TCP;unicast;interleaved=0-1\\r\\nUser-Agent: " + user_agent + b"\\r\\n\\r\\n"
+        setup_resp = b"RTSP/1.0 200 OK\\r\\nCSeq: 3\\r\\nTransport: RTP/AVP/TCP;unicast;interleaved=0-1\\r\\nSession: 12345678\\r\\n\\r\\n"
+
+        play_req = b"PLAY " + stream_uri + b" RTSP/1.0\\r\\nCSeq: 4\\r\\nSession: 12345678\\r\\nRange: npt=0.000-\\r\\nUser-Agent: " + user_agent + b"\\r\\n\\r\\n"
+        play_resp = b"RTSP/1.0 200 OK\\r\\nCSeq: 4\\r\\nSession: 12345678\\r\\nRTP-Info: url=" + track_uri + b";seq=9810092;rtptime=3450012\\r\\n\\r\\n"
+
+        for _ in range(${repeat}):
+            prog_c.send(options_req)
+            prog_s.recv(len(options_req))
+            prog_s.send(options_resp)
+            prog_c.recv(len(options_resp))
+            prog_c.send(describe_req)
+            prog_s.recv(len(describe_req))
+            prog_s.send(describe_resp)
+            prog_c.recv(len(describe_resp))
+            prog_c.send(setup_req)
+            prog_s.recv(len(setup_req))
+            prog_s.send(setup_resp)
+            prog_c.recv(len(setup_resp))
+            prog_c.send(play_req)
+            prog_s.recv(len(play_req))
+            prog_s.send(play_resp)
+            prog_c.recv(len(play_resp))
+${delayLine}`;
+                break;
+            default:
+                protocolBody = `        for _ in range(${repeat}):
+            prog_c.send(request_payload)
+            prog_s.recv(len(request_payload))
+            prog_s.send(response_payload)
+            prog_c.recv(len(response_payload))
+${delayLine}`;
+                break;
+        }
+
+        return `    def create_flow_${index}(self, ip_gen):\n        prog_c = ASTFProgram()\n        prog_s = ASTFProgram()\n\n        request_payload = ${reqExpr}\n        response_payload = ${respExpr}\n\n${protocolBody}\n        assoc = ASTFAssociationRule(port=${Number(flow.server_port) || 80})\n        return ASTFTemplate(\n            client_template=ASTFTCPClientTemplate(\n                program=prog_c,\n                ip_gen=ip_gen,\n                port=${Number(flow.server_port) || 80},\n                cps=${Number(flow.cps) || 1}\n            ),\n            server_template=ASTFTCPServerTemplate(program=prog_s, assoc=assoc),\n            tg_name=${pyString(tgName)}\n        )\n`;
+    }
+
+    function buildTemplate() {
+        const profileName = FIXED_PROFILE_NAME;
+        const ipOffset = document.getElementById('ip-offset').value.trim() || '1.0.0.0';
+        const clientStart = document.getElementById('client-start').value.trim() || '16.0.0.1';
+        const clientEnd = document.getElementById('client-end').value.trim() || '16.0.0.254';
+        const serverStart = document.getElementById('server-start').value.trim() || '48.0.0.1';
+        const serverEnd = document.getElementById('server-end').value.trim() || '48.0.0.254';
+        const defaultHost = document.getElementById('default-host').value.trim() || 'demo.local';
+        const totalFlowCps = flows.reduce((sum, flow) => sum + (Number(flow.cps) || 0), 0);
+        const astfCpsInput = document.getElementById('profile-astf-cps').value.trim();
+        const astfCps = astfCpsInput === '' ? totalFlowCps : (Number(astfCpsInput) || totalFlowCps || 1);
+
+        const methods = flows.map((flow, index) => flowPython(flow, index, defaultHost)).join('\n');
+        const templateRefs = flows.map((flow, index) => `            self.create_flow_${index}(ip_gen),`).join('\n');
+        const weightComment = flows.length
+            ? '# 混合流权重: ' + flows.map(flow => `${flow.name}=${Number(flow.weight) || 0}`).join(', ')
+            : '# 当前未添加任何流';
+        const metadata = {
+            version: 1,
+            profile_name: profileName,
+            default_host: defaultHost,
+            ip_offset: ipOffset,
+            client_range: [clientStart, clientEnd],
+            server_range: [serverStart, serverEnd],
+            astf_cps: Number(astfCps.toFixed(6)),
+            flows: flows.map(flow => ({
+                protocol: flow.protocol,
+                name: flow.name,
+                server_port: Number(flow.server_port) || 0,
+                weight: Number(flow.weight) || 0,
+                cps: Number(flow.cps) || 0,
+                repeat: Number(flow.repeat) || 1,
+                delay_us: Number(flow.delay_us) || 0,
+                request_payload: flow.request_payload || '',
+                response_payload: flow.response_payload || ''
+            }))
+        };
+        const metadataLine = '# TREX_WEB_ASTF_META: ' + JSON.stringify(metadata);
+
+        return `from trex.astf.api import *\n${metadataLine}\n\n\nclass ${profileName}(object):\n${methods ? methods + '\n' : ''}    def get_profile(self, tunables=None, **kwargs):\n        # 默认 Host: ${defaultHost}\n        ${weightComment}\n        ip_gen = ASTFIPGen(\n            glob=ASTFIPGenGlobal(ip_offset=${pyString(ipOffset)}),\n            dist_client=ASTFIPGenDist(ip_range=[${pyString(clientStart)}, ${pyString(clientEnd)}]),\n            dist_server=ASTFIPGenDist(ip_range=[${pyString(serverStart)}, ${pyString(serverEnd)}])\n        )\n\n        templates = [\n${templateRefs || '            # TODO: 请先添加至少一个协议流\n'}\n        ]\n\n        return ASTFProfile(\n            default_ip_gen=ip_gen,\n            templates=templates\n        )\n\n\ndef register():\n    return ${profileName}()\n`;
+    }
+
+    function generateTemplate(showNotice) {
+        document.getElementById('profile-content').value = buildTemplate();
+        if (showNotice) {
+            showMessage('success', '源码已根据当前协议配置重新生成。');
+        }
+    }
+
+    function restoreFlows(flowConfigs) {
+        if (!Array.isArray(flowConfigs) || !flowConfigs.length) {
+            return false;
+        }
+        const restored = [];
+        flowConfigs.forEach(flowConfig => {
+            if (!flowConfig || !protocolCatalog[flowConfig.protocol]) return;
+            const flow = createFlow(flowConfig.protocol);
+            flow.name = flowConfig.name || flow.name;
+            flow.server_port = Number(flowConfig.server_port) || flow.server_port;
+            flow.weight = Number(flowConfig.weight) || flow.weight;
+            flow.cps = Number(flowConfig.cps) || flow.cps;
+            flow.repeat = Number(flowConfig.repeat) || flow.repeat;
+            flow.delay_us = Number(flowConfig.delay_us) || 0;
+            flow.request_payload = flowConfig.request_payload ?? flow.request_payload;
+            flow.response_payload = flowConfig.response_payload ?? flow.response_payload;
+            restored.push(flow);
+        });
+        if (!restored.length) {
+            return false;
+        }
+        flows = restored;
+        flowSeq = restored.length + 1;
+        selectedFlowId = null;
+        return true;
+    }
+
+    function applyLoadedProfile(data) {
+        const metadata = data.metadata || {};
+        document.getElementById('filename').value = data.filename || '';
+        document.getElementById('profile-content').value = data.content || '';
+        if (metadata.ip_offset) document.getElementById('ip-offset').value = metadata.ip_offset;
+        if (metadata.default_host) document.getElementById('default-host').value = metadata.default_host;
+        if (Array.isArray(metadata.client_range) && metadata.client_range.length >= 2) {
+            document.getElementById('client-start').value = metadata.client_range[0] || '';
+            document.getElementById('client-end').value = metadata.client_range[1] || '';
+        }
+        if (Array.isArray(metadata.server_range) && metadata.server_range.length >= 2) {
+            document.getElementById('server-start').value = metadata.server_range[0] || '';
+            document.getElementById('server-end').value = metadata.server_range[1] || '';
+        }
+        if (metadata.astf_cps !== undefined && metadata.astf_cps !== null) {
+            document.getElementById('profile-astf-cps').value = metadata.astf_cps;
+        }
+        if (restoreFlows(metadata.flows)) {
+            renderFlows();
+        } else {
+            updateSummary();
+        }
+        generateTemplate(false);
+    }
+
+    async function loadFiles() {
+        try {
+            const response = await fetch('/trex/config-files/astf?scope=customize');
+            const data = await response.json();
+            const select = document.getElementById('existing-file');
+            const currentValue = select.value;
+            select.innerHTML = '<option value="">请选择</option>';
+            if (data.success) {
+                data.files.forEach(file => {
+                    const option = document.createElement('option');
+                    option.value = file.value;
+                    option.textContent = file.label;
+                    select.appendChild(option);
+                });
+                if (currentValue && data.files.some(file => file.value === currentValue)) {
+                    select.value = currentValue;
+                }
+            }
+            updateDeleteButtonState();
+        } catch (error) {
+            showMessage('error', '加载 ASTF 文件列表失败: ' + error.message);
+        }
+    }
+
+    function updateDeleteButtonState() {
+        const filename = document.getElementById('existing-file').value;
+        const button = document.getElementById('delete-file-btn');
+        if (!button) return;
+        button.disabled = !filename || !filename.startsWith('customize/');
+    }
+
+    async function loadExistingProfile() {
+        const filename = document.getElementById('existing-file').value;
+        if (!filename) {
+            showMessage('error', '请先选择一个已有文件。');
+            return;
+        }
+        try {
+            const response = await fetch(`/trex/astf/profile?filename=${encodeURIComponent(filename)}`);
+            const data = await response.json();
+            if (!data.success) {
+                showMessage('error', data.error || '读取文件失败');
+                return;
+            }
+            applyLoadedProfile(data);
+            updateDeleteButtonState();
+            showMessage('success', `已加载 ${data.ref_name || data.filename}，工作台与基础信息已同步。`);
+        } catch (error) {
+            showMessage('error', '读取 ASTF 文件失败: ' + error.message);
+        }
+    }
+
+    function showDeleteConfirmModal(message, onConfirm) {
+        document.getElementById('delete-modal-message').textContent = message;
+        document.getElementById('delete-modal-confirm-btn').onclick = async () => {
+            hideDeleteConfirmModal();
+            await onConfirm();
+        };
+        document.getElementById('delete-confirm-modal').classList.add('active');
+    }
+
+    function hideDeleteConfirmModal() {
+        document.getElementById('delete-confirm-modal').classList.remove('active');
+    }
+
+    async function deleteExistingProfile() {
+        const filename = document.getElementById('existing-file').value;
+        if (!filename) {
+            showMessage('error', '请先选择一个要删除的自定义文件。');
+            return;
+        }
+        if (!filename.startsWith('customize/')) {
+            showMessage('error', '只允许删除自定义 ASTF 文件。');
+            return;
+        }
+        showDeleteConfirmModal(`确认删除 ${filename} 吗？`, async () => {
+            try {
+                const response = await fetch(`/trex/astf/profile?filename=${encodeURIComponent(filename)}`, {
+                    method: 'DELETE'
+                });
+                const data = await response.json();
+                if (!data.success) {
+                    showMessage('error', data.error || '删除失败');
+                    return;
+                }
+                if (document.getElementById('filename').value === data.filename) {
+                    document.getElementById('filename').value = '';
+                }
+                document.getElementById('existing-file').value = '';
+                updateDeleteButtonState();
+                await loadFiles();
+                showMessage('success', `已删除 ${data.ref_name || data.filename}`);
+            } catch (error) {
+                showMessage('error', '删除 ASTF 文件失败: ' + error.message);
+            }
+        });
+    }
+
+    function openCodeModal() {
+        document.getElementById('code-modal').classList.add('active');
+    }
+
+    function closeCodeModal() {
+        document.getElementById('code-modal').classList.remove('active');
+    }
+
+    async function saveProfile() {
+        const filename = document.getElementById('filename').value.trim();
+        const content = buildTemplate();
+        document.getElementById('profile-content').value = content;
+        if (!filename || !content.trim()) {
+            showMessage('error', '文件名和源码内容不能为空。');
+            return;
+        }
+        try {
+            const response = await fetch('/trex/astf/profile', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filename, content })
+            });
+            const data = await response.json();
+            if (!data.success) {
+                showMessage('error', data.error || '保存失败');
+                return;
+            }
+            document.getElementById('filename').value = data.filename;
+            showMessage('success', `已保存到 customize/${data.filename}`);
+            await loadFiles();
+            document.getElementById('existing-file').value = data.ref_name;
+            updateDeleteButtonState();
+        } catch (error) {
+            showMessage('error', '保存 ASTF 文件失败: ' + error.message);
+        }
+    }
+
+    document.getElementById('code-modal').addEventListener('click', function(event) {
+        if (event.target === this) closeCodeModal();
+    });
+
+    document.getElementById('flow-detail-modal').addEventListener('click', function(event) {
+        if (event.target === this) closeFlowEditor();
+    });
+
+    document.getElementById('delete-confirm-modal').addEventListener('click', function(event) {
+        if (event.target === this) hideDeleteConfirmModal();
+    });
+
+    document.getElementById('existing-file').addEventListener('change', updateDeleteButtonState);
+    document.getElementById('flow-canvas').addEventListener('dragover', handleCanvasDragOver);
+    document.getElementById('flow-canvas').addEventListener('drop', handleCanvasDrop);
+    renderProtocolLibrary();
+    flows = [createFlow('http'), createFlow('dns')];
+    renderFlows();
+    generateTemplate(false);
+    updateDeleteButtonState();
+    setWorkbenchView('list');
+    loadFiles();
+</script>
+</body>
+</html>

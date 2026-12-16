@@ -1,0 +1,8 @@
+HOST = "127.0.0.1"
+USERNAME = "root"
+PASSWORD = "CHANGE_ME"
+TEMP_DIR = "/home/tmp"
+KEYS = "CHANGE_ME_SECRET_KEY"
+PCAP_PATH = "/trex_web/pcap_path"
+TREX_CFG_DIR = "/trex_web/trex_cfg"
+REPLY_CONFIG = f"{TREX_CFG_DIR}/reply.py"

@@ -1,0 +1,395 @@
+@import "tailwindcss";
+
+:root {
+  --px-bg: #0D1117;
+  --px-bg-alt: #11161F;
+  --px-surface: #161B22;
+  --px-surface-hi: #1C2330;
+  --px-inset: #0A0E14;
+  --px-border: #303B4C;
+  --px-border-hi: #4A5B73;
+  --px-grid: #232C3A;
+  --px-shadow: #05070A;
+
+  --px-green: #39FF88;
+  --px-cyan: #29D9FF;
+  --px-yellow: #FFD166;
+  --px-red: #FF4D6D;
+  --px-text: #E6EDF3;
+  --px-muted: #8B9BB4;
+}
+
+@layer base {
+  *, *::before, *::after {
+    border-radius: 0 !important;
+  }
+
+  html, body {
+    background-color: var(--px-bg);
+    color: var(--px-text);
+    font-family: "JetBrains Mono", "Microsoft YaHei", "Noto Sans SC", "PingFang SC", monospace, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  code, pre, .font-mono {
+    font-family: "JetBrains Mono", "Microsoft YaHei", "Noto Sans SC", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+}
+
+.font-pixel {
+  font-family: "Pixelify Sans", "JetBrains Mono", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  letter-spacing: 0.03em;
+}
+
+.font-arcade {
+  font-family: "Press Start 2P", "Pixelify Sans", "JetBrains Mono", monospace;
+  letter-spacing: 0.06em;
+}
+
+.px-data-font {
+  font-family: "JetBrains Mono", "Microsoft YaHei", "Noto Sans SC", monospace, sans-serif !important;
+  letter-spacing: 0.01em !important;
+}
+
+.px-num-font {
+  font-family: "Segoe UI", "Microsoft YaHei", "Noto Sans SC", "JetBrains Mono", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* 像素点阵网格 + 轻微 CRT 扫描线背景 */
+.px-screen-bg {
+  background-color: var(--px-bg);
+  background-image:
+    radial-gradient(rgba(41, 217, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.16) 50%, transparent 50%);
+  background-size: 24px 24px, 100% 4px;
+}
+
+.px-scanline-overlay {
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.12) 0px,
+    rgba(0, 0, 0, 0.12) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+@layer components {
+/* 像素硬边框卡片 */
+.px-card {
+  background-color: var(--px-surface);
+  border: 2px solid var(--px-border);
+  box-shadow: 4px 4px 0 var(--px-shadow);
+  position: relative;
+}
+
+.px-card-accent {
+  background-color: var(--px-surface);
+  border: 2px solid var(--px-border-hi);
+  box-shadow: 4px 4px 0 var(--px-shadow);
+}
+
+.px-card-head {
+  background-color: var(--px-bg-alt);
+  border-bottom: 2px solid var(--px-grid);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.px-section-title {
+  font-family: "JetBrains Mono", "Microsoft YaHei", "Noto Sans SC", monospace, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--px-cyan);
+}
+
+/* 深槽内嵌容器 */
+.px-inset {
+  background-color: var(--px-inset);
+  border: 2px solid var(--px-grid);
+  box-shadow: inset 2px 2px 0 #040608;
+}
+
+/* 像素按钮系统 */
+.px-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px solid var(--px-border-hi);
+  background-color: #1B2330;
+  color: var(--px-text);
+  font-family: "JetBrains Mono", "Microsoft YaHei", "Noto Sans SC", monospace, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: 3px 3px 0 var(--px-shadow);
+  transition: transform 70ms steps(2), box-shadow 70ms steps(2), background-color 70ms linear;
+  cursor: pointer;
+  user-select: none;
+}
+
+.px-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--px-shadow);
+  background-color: #232E3F;
+}
+
+.px-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--px-shadow);
+}
+
+.px-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: 2px 2px 0 var(--px-shadow);
+}
+
+.px-btn-green {
+  background-color: #163B28;
+  border-color: var(--px-green);
+  color: var(--px-green);
+}
+.px-btn-green:hover:not(:disabled) {
+  background-color: #1E5237;
+}
+
+.px-btn-green-solid {
+  background-color: var(--px-green);
+  border-color: #B4FFD2;
+  color: #07130D;
+  font-weight: 700;
+}
+.px-btn-green-solid:hover:not(:disabled) {
+  background-color: #62FFA0;
+}
+
+.px-btn-cyan {
+  background-color: #103244;
+  border-color: var(--px-cyan);
+  color: var(--px-cyan);
+}
+.px-btn-cyan:hover:not(:disabled) {
+  background-color: #16445C;
+}
+
+.px-btn-cyan-solid {
+  background-color: var(--px-cyan);
+  border-color: #9EEBFF;
+  color: #06131A;
+  font-weight: 700;
+}
+.px-btn-cyan-solid:hover:not(:disabled) {
+  background-color: #5CE3FF;
+}
+
+.px-btn-yellow {
+  background-color: #3A2E12;
+  border-color: var(--px-yellow);
+  color: var(--px-yellow);
+}
+.px-btn-yellow:hover:not(:disabled) {
+  background-color: #4D3D18;
+}
+
+.px-btn-red {
+  background-color: #3D1420;
+  border-color: var(--px-red);
+  color: var(--px-red);
+}
+.px-btn-red:hover:not(:disabled) {
+  background-color: #541B2B;
+}
+
+/* 输入框与下拉框 */
+.px-input,
+.px-select,
+.px-textarea {
+  background-color: var(--px-inset);
+  border: 2px solid var(--px-border);
+  color: var(--px-text);
+  font-family: "JetBrains Mono", "Microsoft YaHei", monospace;
+  outline: none;
+  box-shadow: inset 2px 2px 0 #040608;
+  transition: border-color 80ms linear, box-shadow 80ms linear;
+}
+
+.px-input:focus,
+.px-select:focus,
+.px-textarea:focus {
+  border-color: var(--px-cyan);
+  box-shadow: inset 2px 2px 0 #040608, 2px 2px 0 rgba(41, 217, 255, 0.35);
+}
+
+.px-input::placeholder,
+.px-textarea::placeholder {
+  color: #55637A;
+}
+
+/* 状态徽标 [ STATUS ] */
+.px-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--px-border-hi);
+  background-color: var(--px-inset);
+  color: var(--px-muted);
+  font-family: "JetBrains Mono", "Microsoft YaHei", "Noto Sans SC", monospace, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.px-tag-green {
+  border-color: var(--px-green);
+  background-color: rgba(57, 255, 136, 0.1);
+  color: var(--px-green);
+}
+
+.px-tag-cyan {
+  border-color: var(--px-cyan);
+  background-color: rgba(41, 217, 255, 0.1);
+  color: var(--px-cyan);
+}
+
+.px-tag-yellow {
+  border-color: var(--px-yellow);
+  background-color: rgba(255, 209, 102, 0.1);
+  color: var(--px-yellow);
+}
+
+.px-tag-red {
+  border-color: var(--px-red);
+  background-color: rgba(255, 77, 109, 0.12);
+  color: var(--px-red);
+}
+
+/* 像素状态灯 */
+.px-led {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border: 1px solid #040608;
+  flex-shrink: 0;
+}
+
+.px-led-green { background-color: var(--px-green); }
+.px-led-cyan { background-color: var(--px-cyan); }
+.px-led-yellow { background-color: var(--px-yellow); }
+.px-led-red { background-color: var(--px-red); }
+.px-led-off { background-color: #364152; }
+
+@keyframes pxBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.3; }
+}
+
+.px-blink {
+  animation: pxBlink 1.2s steps(1) infinite;
+}
+
+/* Retro Terminal Data Table */
+.px-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: "JetBrains Mono", "Microsoft YaHei", monospace;
+  font-size: 12px;
+}
+
+.px-table thead th {
+  background-color: #10151E;
+  color: var(--px-cyan);
+  font-family: "JetBrains Mono", "Microsoft YaHei", "Noto Sans SC", monospace, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border-bottom: 2px solid var(--px-border-hi);
+  border-right: 1px solid var(--px-grid);
+  padding: 10px 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.px-table thead th:last-child {
+  border-right: none;
+}
+
+.px-table tbody td {
+  border-bottom: 1px solid var(--px-grid);
+  border-right: 1px solid var(--px-grid);
+  padding: 9px 12px;
+  vertical-align: middle;
+}
+
+.px-table tbody td:last-child {
+  border-right: none;
+}
+
+.px-table tbody tr:hover {
+  background-color: #1B2433;
+}
+
+/* 复古 Modal */
+.px-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(5, 7, 10, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.px-modal {
+  width: 100%;
+  max-width: 440px;
+  background-color: var(--px-surface);
+  border: 3px solid var(--px-yellow);
+  box-shadow: 6px 6px 0 #040608;
+}
+
+/* 像素图标微调 */
+.px-icon {
+  shape-rendering: crispEdges;
+}
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0A0E14;
+  border-left: 1px solid #232C3A;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #303B4C;
+  border: 1px solid #4A5B73;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #29D9FF;
+}
+
+/* 悬浮像素通知动效 */
+.px-toast-enter-active,
+.px-toast-leave-active {
+  transition: opacity 140ms ease, transform 140ms steps(4);
+}
+.px-toast-enter-from,
+.px-toast-leave-to {
+  opacity: 0;
+  transform: translateX(16px);
+}

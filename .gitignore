@@ -1,0 +1,23 @@
+# Python / runtime
+__pycache__/
+*.py[cod]
+venv/
+venv_*/
+.env
+
+# Runtime data & secrets
+conf/config.py
+conf/nic_inventory.json
+dbs/
+logs/
+pcap_path/
+
+# Frontend build & dependencies
+frontend/node_modules/
+frontend/dist/
+
+# Backups & editor files
+*.bak
+.DS_Store
+.agents/
+.codex/
