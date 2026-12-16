@@ -1,2 +1,5 @@
-flask-docs
-pyyaml
+Flask>=3.0,<4.0
+Flask-SocketIO>=5.3
+Flask-Docs>=0.7
+eventlet>=0.35
+PyYAML>=6.0

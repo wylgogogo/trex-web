@@ -5,17 +5,18 @@ from trex.astf.api import *
 
 class Prof4:
     def get_profile(self, tunables=None, **kwargs):
-        pcap_path = "/trex_web/pcap_path"
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        pcap_path = os.environ.get("TREX_WEB_PCAP_PATH") or os.path.join(base_dir, "pcap_path")
         av_dir = os.path.join(pcap_path, "av")
         ips_dir = os.path.join(pcap_path, "ips")
         av_pcap_path_list = sorted(
             os.path.join(av_dir, f) for f in os.listdir(av_dir)
             if f.lower().endswith((".pcap", ".cap"))
-        )
+        ) if os.path.isdir(av_dir) else []
         ips_pcap_path_list = sorted(
             os.path.join(ips_dir, f) for f in os.listdir(ips_dir)
             if f.lower().endswith((".pcap", ".cap"))
-        )
+        ) if os.path.isdir(ips_dir) else []
 
         params = {}
         if isinstance(tunables, dict):

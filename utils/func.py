@@ -1,3 +1,4 @@
+import glob
 import os
 import pty
 import subprocess
@@ -5,7 +6,7 @@ import threading
 import time
 import signal
 from utils.log import logger
-from conf.config import TEMP_DIR
+from conf.config import TEMP_DIR, TREX_HOME
 
 
 class LocalProcessManager:
@@ -121,21 +122,52 @@ class LocalProcessManager:
                 'exit_status': -1
             }
 
+    @staticmethod
+    def find_trex_template_dir():
+        """自动定位主机上已安装的 TRex 目录（包含 t-rex-64）"""
+        candidates = []
+        if TREX_HOME:
+            candidates.append(TREX_HOME)
+        if TEMP_DIR:
+            candidates.append(os.path.join(TEMP_DIR, 'trex'))
+        for pattern in (
+            '/opt/trex*',
+            '/opt/trex/*',
+            '/usr/local/trex*',
+            '/root/trex*',
+            '/home/*/trex*',
+            '/home/*/trex_v*',
+        ):
+            candidates.extend(sorted(glob.glob(pattern)))
+
+        for cand in candidates:
+            if cand and os.path.isdir(cand) and os.path.isfile(os.path.join(cand, 't-rex-64')):
+                return cand
+        return None
+
     def create_user_environment(self, username):
-        """为用户创建环境（包含管理员 venus 的 /home/venus/trex）"""
+        """为用户创建独立工作目录与 TRex 运行目录"""
         user_dir = f'/home/{username}'
         trex_dir = f'/home/{username}/trex'
 
-        if os.path.isdir(trex_dir):
+        if not os.path.isdir(user_dir):
+            self.execute_command(f'mkdir -p {user_dir}', timeout=15)
+
+        if os.path.isdir(trex_dir) and os.path.isfile(os.path.join(trex_dir, 't-rex-64')):
             return True
+
+        source_trex = self.find_trex_template_dir()
+        if not source_trex:
+            logger.warning(f"未在本机找到 TRex 安装目录 (t-rex-64)，已先为用户 {username} 创建主目录 {user_dir}；安装 TRex 后可配置 TREX_HOME")
+            return False
 
         commands = [
             f'mkdir -p {user_dir}',
-            f'cp -a {TEMP_DIR}/trex {trex_dir} 2>/dev/null || true',
-            f'chmod -R 755 {user_dir}',
+            f'cp -a "{source_trex}" "{trex_dir}" 2>/dev/null || true',
+            f'chmod -R 755 "{user_dir}"',
         ]
         if username != 'venus':
-            commands.append(f'chown -R {username}:{username} {user_dir} 2>/dev/null || true')
+            commands.append(f'chown -R {username}:{username} "{user_dir}" 2>/dev/null || true')
 
         for cmd in commands:
             self.execute_command(cmd, timeout=60)
@@ -144,7 +176,7 @@ class LocalProcessManager:
             logger.error(f"创建用户 TRex 环境失败: {trex_dir}")
             return False
 
-        logger.info(f"成功为用户 {username} 创建环境（包含 TRex 目录）")
+        logger.info(f"成功为用户 {username} 创建环境（源 TRex: {source_trex}）")
         return True
 
     def add_session(self, username, session_data):

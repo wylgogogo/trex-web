@@ -5,16 +5,16 @@ venv/
 venv_*/
 .env
 
-# Runtime data & secrets
-conf/config.py
+# Local overrides & runtime state
+conf/config_local.py
+conf/network_config.json
 conf/nic_inventory.json
 dbs/
 logs/
 pcap_path/
 
-# Frontend build & dependencies
+# Frontend dev dependencies (dist/ is pre-built for zero-Node quick start)
 frontend/node_modules/
-frontend/dist/
 
 # Backups & editor files
 *.bak

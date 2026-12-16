@@ -17,7 +17,7 @@ except ImportError:
     ApiDoc = None
 from utils.log import logger
 from utils.func import process_manager,validate_rule_data
-from conf.config import HOST, USERNAME, PASSWORD, KEYS, TEMP_DIR, PCAP_PATH, REPLY_CONFIG, TREX_CFG_DIR
+from conf.config import HOST, PORT, USERNAME, PASSWORD, KEYS, TEMP_DIR, PCAP_PATH, REPLY_CONFIG, TREX_CFG_DIR
 from utils.trex_manage import TRexManager
 from utils.user_manage import UserManager
 from utils.iptable_manage import IptablesManager
@@ -107,7 +107,7 @@ def read_doc_file(path, fallback=''):
 db_path = os.path.join(BASE_DIR, 'dbs', 'users.db')
 
 # 检测是否为本地部署
-IS_LOCAL_DEPLOYMENT = HOST in ['localhost', '127.0.0.1', '192.168.168.18']
+IS_LOCAL_DEPLOYMENT = HOST in ['localhost', '127.0.0.1', '0.0.0.0']
 
 
 def forward_process_output(sid, channel_idx, username, socketio, eventlet):
@@ -1812,6 +1812,9 @@ refresh_api_doc_members()
 
 if __name__ == '__main__':
     # 初始化
+    ensure_doc_storage()
+    os.makedirs(os.path.join(PCAP_PATH, 'av'), exist_ok=True)
+    os.makedirs(os.path.join(PCAP_PATH, 'ips'), exist_ok=True)
     UserManager.init_database()
     import atexit
 
@@ -1820,4 +1823,4 @@ if __name__ == '__main__':
         logger.info("本地部署模式：使用本地进程替代SSH")
     else:
         logger.info("远程部署模式：使用SSH连接")
-    socketio.run(app, host="0.0.0.0", port=5050, debug=False)
+    socketio.run(app, host="0.0.0.0", port=PORT, debug=False)

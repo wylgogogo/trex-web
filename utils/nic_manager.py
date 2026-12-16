@@ -14,8 +14,12 @@ NETWORK_CONFIG_PATH = os.path.join(CONF_DIR, 'network_config.json')
 NM_UNMANAGED_CONF = '/etc/NetworkManager/conf.d/99-trex-unmanaged.conf'
 
 DPDK_DRIVERS = {'vfio-pci', 'uio_pci_generic', 'igb_uio'}
-PROTECTED_MANAGEMENT_PCIS = {'0000:0b:00.0'}
-PROTECTED_MANAGEMENT_IFACES = {'enp11s0'}
+PROTECTED_MANAGEMENT_PCIS = {
+    p.strip() for p in os.environ.get('TREX_WEB_MGMT_PCIS', '').split(',') if p.strip()
+}
+PROTECTED_MANAGEMENT_IFACES = {
+    i.strip() for i in os.environ.get('TREX_WEB_MGMT_IFACES', '').split(',') if i.strip()
+}
 
 DEVICE_PROFILES = {
     ('0x8086', '0x10fb'): {
@@ -77,16 +81,23 @@ def detect_management_interfaces():
         except Exception:
             pass
 
-    ok, out, _ = _run(['ip', '-j', 'addr', 'show'])
-    if ok and out:
-        try:
-            for item in json.loads(out):
-                ifname = item.get('ifname')
-                for addr in item.get('addr_info', []):
-                    if addr.get('local') == '192.168.168.14':
-                        mgmt_ifaces.add(ifname)
-        except Exception:
-            pass
+    mgmt_ip = os.environ.get('TREX_WEB_MGMT_IP', '').strip()
+    if not mgmt_ip:
+        ssh_conn = os.environ.get('SSH_CONNECTION', '').split()
+        if len(ssh_conn) >= 3:
+            mgmt_ip = ssh_conn[2]
+
+    if mgmt_ip:
+        ok, out, _ = _run(['ip', '-j', 'addr', 'show'])
+        if ok and out:
+            try:
+                for item in json.loads(out):
+                    ifname = item.get('ifname')
+                    for addr in item.get('addr_info', []):
+                        if addr.get('local') == mgmt_ip and ifname:
+                            mgmt_ifaces.add(ifname)
+            except Exception:
+                pass
 
     for ifname in list(mgmt_ifaces):
         dev_link = f'/sys/class/net/{ifname}/device'
@@ -236,10 +247,86 @@ def load_or_refresh_inventory():
     return merged, live
 
 
-def _load_network_config():
-    if not os.path.exists(NETWORK_CONFIG_PATH):
-        return {'chassis_name': 'TRex 仿真测试设备前面板', 'rows': []}
-    return json.loads(Path(NETWORK_CONFIG_PATH).read_text(encoding='utf-8'))
+def _build_auto_network_config(inventory):
+    """首次部署无 network_config.json 时，按光学/电口类型自动生成默认仿真机箱布局"""
+    optical = []
+    electrical = []
+    for pci in sorted(inventory.keys()):
+        rec = inventory[pci]
+        if rec.get('is_management'):
+            continue
+        if rec.get('media_type') == 'optical':
+            optical.append(rec)
+        else:
+            electrical.append(rec)
+
+    slots = []
+    if optical:
+        cols = min(8, max(2, len(optical)))
+        slots.append({
+            'id': 'slot_optical_auto',
+            'title': f'光口网卡 ({len(optical)}口 SFP+)',
+            'type': 'optical',
+            'layout': 'single-row',
+            'cols': cols,
+            'row_count': 1,
+            'special': False,
+            'ports': [
+                {
+                    'name': n.get('ifname') or n['pci'],
+                    'pair': (optical[i + 1].get('ifname') or optical[i + 1]['pci']) if (i % 2 == 0 and i + 1 < len(optical)) else ((optical[i - 1].get('ifname') or optical[i - 1]['pci']) if i % 2 == 1 else ''),
+                    'label': str(i + 1),
+                    'pci': n['pci'],
+                    'media_type': 'optical',
+                    'speed_gb': n.get('speed_gb') or 10,
+                    'position': i,
+                }
+                for i, n in enumerate(optical)
+            ],
+        })
+
+    if electrical:
+        use_dual = len(electrical) >= 6
+        cols = (len(electrical) + 1) // 2 if use_dual else max(2, len(electrical))
+        slots.append({
+            'id': 'slot_electrical_auto',
+            'title': f'电口网卡 ({len(electrical)}口 RJ45)',
+            'type': 'electrical',
+            'layout': 'dual-row' if use_dual else 'single-row',
+            'cols': cols,
+            'row_count': 2 if use_dual else 1,
+            'special': use_dual,
+            'ports': [
+                {
+                    'name': n.get('ifname') or n['pci'],
+                    'pair': (electrical[i + 1].get('ifname') or electrical[i + 1]['pci']) if (i % 2 == 0 and i + 1 < len(electrical)) else ((electrical[i - 1].get('ifname') or electrical[i - 1]['pci']) if i % 2 == 1 else ''),
+                    'label': str(i + 1),
+                    'pci': n['pci'],
+                    'media_type': 'electrical',
+                    'speed_gb': n.get('speed_gb') or 1,
+                    'position': i,
+                }
+                for i, n in enumerate(electrical)
+            ],
+        })
+
+    return {
+        'chassis_name': 'TRex 仿真测试设备前面板 (自动识别)',
+        'rows': [{'id': 'row1', 'title': '设备前面板槽位', 'slots': slots}] if slots else [],
+    }
+
+
+def _load_network_config(inventory=None):
+    if os.path.exists(NETWORK_CONFIG_PATH):
+        try:
+            cfg = json.loads(Path(NETWORK_CONFIG_PATH).read_text(encoding='utf-8'))
+            if cfg.get('rows'):
+                return cfg
+        except Exception:
+            pass
+    if inventory is not None:
+        return _build_auto_network_config(inventory)
+    return {'chassis_name': 'TRex 仿真测试设备前面板', 'rows': []}
 
 
 def _get_ipv4_addrs():
@@ -272,7 +359,8 @@ def _check_interface_link(ifname):
     except ValueError:
         is_admin_up = False
 
-    if not is_admin_up and ifname not in PROTECTED_MANAGEMENT_IFACES:
+    mgmt_ifaces, _ = detect_management_interfaces()
+    if not is_admin_up and ifname not in mgmt_ifaces:
         _run(['ip', 'link', 'set', ifname, 'up'])
         time.sleep(0.05)
 
@@ -362,7 +450,7 @@ def ensure_environment():
 def _resolve_port_records(port_names):
     """将网口名称或 PCI 地址解析为完整硬件记录，并校验非管理口"""
     inventory, live = load_or_refresh_inventory()
-    cfg = _load_network_config()
+    cfg = _load_network_config(inventory)
 
     name_to_pci = {}
     for row in cfg.get('rows', []):
@@ -640,7 +728,7 @@ def get_all_ports_status(allocations_map=None):
     """汇总网口拓扑 + 硬件/驱动/链路实时状态 + 环境健康状态"""
     allocations_map = allocations_map or {}
     inventory, live = load_or_refresh_inventory()
-    cfg = _load_network_config()
+    cfg = _load_network_config(inventory)
     ipv4_map = _get_ipv4_addrs()
     env = check_environment()
 
@@ -697,7 +785,7 @@ def discover_all_nics(allocations_map=None):
     allocations_map = allocations_map or {}
     inventory, live = load_or_refresh_inventory()
     ipv4_map = _get_ipv4_addrs()
-    cfg = _load_network_config()
+    cfg = _load_network_config(inventory)
 
     placed_pcis = set()
     for row in cfg.get('rows', []):
