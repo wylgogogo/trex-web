@@ -1,0 +1,45 @@
+MIT License (Non-Commercial & Attribution Edition)
+
+Copyright (c) 2026 wylgogogo (https://github.com/wylgogogo/trex-web)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software for **non-commercial purposes only**, including without
+limitation the rights to use, copy, modify, merge, publish, and distribute
+copies of the Software, and to permit persons to whom the Software is furnished
+to do so, subject to the following conditions:
+
+1. Notice Preservation:
+   The above copyright notice, this permission notice, and all original author
+   attributions shall be included in all copies or substantial portions of the
+   Software.
+
+2. Mandatory Original Author Attribution (保留原作者标识):
+   Any secondary development, modification, derivative work, redistribution, or
+   deployment based on this Software MUST clearly and prominently retain the
+   original author identifier "wylgogogo" and the original repository URL
+   "https://github.com/wylgogogo/trex-web" in source files, documentation
+   (such as README.md), and/or user-visible interface/about notices.
+
+3. Non-Commercial Use Only (禁止商业用途):
+   Neither this Software nor any derivative work or secondary-developed version
+   may be sold, commercialized, sublicensed for a fee, bundled into commercial
+   products, or operated as a paid/commercial hosted service (SaaS) or
+   profit-oriented enterprise offering without prior express written permission
+   from the copyright holder (wylgogogo).
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+补充中文说明（与上述英文条款具有同等约束说明）：
+
+1. 本项目基于 MIT 协议开源，但额外附带「保留原作者署名」与「禁止商用」两项约束条件。
+2. 允许个人学习、技术研究、内部非营利性测试及非商业性质的修改与二次开发。
+3. 任何基于本项目的二次开发、修改、衍生项目或再分发，均必须在源码、文档或界面显著位置保留原作者标识「wylgogogo」及原项目地址：https://github.com/wylgogogo/trex-web 。
+4. 未经原作者「wylgogogo」事先书面授权，严禁将本项目及其二次开发版本用于任何商业用途（包括但不限于出售、商业软件集成、商业化 SaaS/云服务运营或任何营利性分发）。

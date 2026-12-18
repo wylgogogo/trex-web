@@ -1,5 +1,7 @@
 # TRex Web
 
+> 原作者：**wylgogogo** | 开源协议：[MIT License (Non-Commercial & Attribution)](LICENSE) — 允许学习与非商业二次开发，必须保留原作者 `wylgogogo` 标识，**禁止任何商业用途**。
+
 TRex Web 是一个基于 **Flask + Socket.IO** 后端与 **Vue 3 + TypeScript + Tailwind CSS（16-bit Pixel Art 像素风控制台）** 前端的 Cisco TRex 可视化网络流量测试平台。
 
 仓库已内置预构建前端产物（`frontend/dist/`）、零硬编码自适应配置（`conf/config.py`）、Docker All-in-One 容器配置与一键启动/安装脚本，支持 **Docker 一键开箱部署**（推荐）或源码 `git clone` 直接运行（无需预先安装 Node.js 或手动修改配置文件）。
@@ -183,3 +185,13 @@ npm run build
 ```
 
 构建产物会生成在 `frontend/dist/`，提交后目标机无需 Node.js 即可直接使用。
+
+---
+
+## 开源协议（License）
+
+本项目依据 [LICENSE](LICENSE)（基于 **MIT License** 并附加「**保留原作者标识**」与「**禁止商业用途**」条款）发布，`Copyright (c) 2026 wylgogogo`。
+
+- **允许**：个人学习、技术研究、内部测试及非商业性质的修改与二次开发。
+- **必须**：任何二次开发、衍生项目或再分发，均须在源码、文档或界面显著位置保留原作者标识 `wylgogogo` 及原仓库地址 `https://github.com/wylgogogo/trex-web`。
+- **禁止**：未经原作者 `wylgogogo` 书面授权，禁止将本项目及其二次开发成果用于任何商业用途（包括但不限于出售、商业软件集成、商业化 SaaS/托管服务等）。
