@@ -171,6 +171,48 @@ export interface TrexTask {
   created_at: string
   error_message?: string | null
   recent_logs?: string[]
+  live_stats?: LiveStats | null
+}
+
+export interface StatsHistoryPoint {
+  time: string
+  ts: number
+  tx_bps: number
+  tx_bps_l1: number
+  rx_bps: number
+  rx_bps_l1: number
+  tx_pps: number
+  rx_pps: number
+  tx_cps: number
+  drop_rate_bps: number
+  cpu_util: number
+  active_flows: number
+  queue_full: number
+}
+
+export interface TaskListResponse {
+  success: boolean
+  is_admin: boolean
+  running_tasks: TrexTask[]
+  tasks: TrexTask[]
+  running_count: number
+  history_count: number
+  total_count: number
+  total_pages: number
+  current_page: number
+  page_size: number
+  error?: string
+}
+
+export interface TaskDetailResponse {
+  success: boolean
+  task: TrexTask
+  live_stats: LiveStats | null
+  live_stats_error: string | null
+  stats_history: StatsHistoryPoint[]
+  recent_logs: string[]
+  can_stop: boolean
+  error?: string
 }
 
 export interface LivePortStats {

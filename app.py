@@ -17,7 +17,9 @@ except ImportError:
     ApiDoc = None
 from utils.log import logger
 from utils.func import process_manager,validate_rule_data
-from conf.config import HOST, PORT, USERNAME, PASSWORD, KEYS, TEMP_DIR, PCAP_PATH, REPLY_CONFIG, TREX_CFG_DIR
+import conf.config as _app_cfg
+from conf.config import HOST, USERNAME, PASSWORD, KEYS, TEMP_DIR, PCAP_PATH, REPLY_CONFIG, TREX_CFG_DIR
+PORT = int(getattr(_app_cfg, 'PORT', os.environ.get('TREX_WEB_PORT', '5050')))
 from utils.trex_manage import TRexManager
 from utils.user_manage import UserManager
 from utils.iptable_manage import IptablesManager
@@ -488,6 +490,17 @@ def trex_control():
     return serve_spa_or_template("trex_control.html", username=username, is_admin=is_admin)
 
 
+@app.route("/trex/tasks")
+def trex_tasks_page():
+    """TRex 任务中心页面"""
+    if 'username' not in session:
+        return redirect(url_for('login'))
+
+    username = session['username']
+    is_admin = UserManager.is_admin(username)
+    return serve_spa_or_template("trex_control.html", username=username, is_admin=is_admin)
+
+
 @app.route("/trex/astf-editor")
 def astf_editor():
     """ASTF 配置文件编辑页面"""
@@ -709,7 +722,11 @@ def start_trex_task():
         }
         stl_params = {
             'stl_rate_mode': data.get('stl_rate_mode'),
-            'stl_rate_value': data.get('stl_rate_value')
+            'stl_rate_value': data.get('stl_rate_value'),
+            'client_start_ip': data.get('client_start_ip'),
+            'client_end_ip': data.get('client_end_ip'),
+            'server_start_ip': data.get('server_start_ip'),
+            'server_end_ip': data.get('server_end_ip'),
         }
         re2pcap_params = {
             'download_url': data.get('download_url'),
@@ -739,6 +756,10 @@ def start_trex_task():
                 'av_num': data.get('av_num'),
                 'ips_num': data.get('ips_num'),
                 'cps': data.get('cps'),
+                'client_start_ip': data.get('client_start_ip'),
+                'client_end_ip': data.get('client_end_ip'),
+                'server_start_ip': data.get('server_start_ip'),
+                'server_end_ip': data.get('server_end_ip'),
                 'server_ip': data.get('server_ip'),
                 'client_ip': data.get('client_ip')
             }
@@ -831,9 +852,11 @@ def get_trex_status():
 
         recent_logs = []
         last_task = None
+        stats_history = []
         if task and task.get('status') == 'running':
             live_stats, live_stats_error = TRexManager.get_live_stats(task)
             recent_logs = TRexManager.get_task_logs(task['id'])
+            stats_history = TRexManager.get_stats_history(task['id'])
         else:
             last_task = TRexManager.get_last_finished_task(username)
 
@@ -842,6 +865,7 @@ def get_trex_status():
             'task': task,
             'live_stats': live_stats,
             'live_stats_error': live_stats_error,
+            'stats_history': stats_history,
             'recent_logs': recent_logs,
             'last_task': last_task,
         })
@@ -1408,6 +1432,106 @@ def admin_stop_trex_task():
     except Exception as e:
         logger.error(f"管理员停止TRex任务失败: {e}")
         return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route("/api/trex/tasks")
+def api_list_trex_tasks():
+    """获取当前任务与历史任务（支持筛选与权限控制）"""
+    if 'username' not in session:
+        return jsonify({'success': False, 'error': '用户未登录'}), 401
+
+    try:
+        username = session['username']
+        is_admin = UserManager.is_admin(username)
+        scope = request.args.get('scope', 'all', type=str)
+        status_filter = request.args.get('status', 'all', type=str)
+        mode_filter = request.args.get('mode', 'all', type=str)
+        keyword = request.args.get('keyword', '', type=str)
+        filter_username = request.args.get('username', '', type=str)
+        only_mine = str(request.args.get('only_mine', 'false')).lower() in ('1', 'true', 'yes')
+        page = request.args.get('page', 1, type=int)
+        page_size = request.args.get('page_size', 15, type=int)
+
+        result = TRexManager.query_tasks(
+            username=username,
+            is_admin=is_admin,
+            scope=scope,
+            status_filter=status_filter,
+            mode_filter=mode_filter,
+            keyword=keyword,
+            filter_username=filter_username,
+            only_mine=only_mine,
+            page=page,
+            page_size=page_size,
+        )
+        return jsonify({'success': True, 'is_admin': is_admin, **result})
+    except Exception as e:
+        logger.error(f"查询任务列表失败: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route("/api/trex/tasks/<int:task_id>")
+def api_get_trex_task_detail(task_id):
+    """获取单个任务的详细监控图表、统计与参数"""
+    if 'username' not in session:
+        return jsonify({'success': False, 'error': '用户未登录'}), 401
+
+    try:
+        username = session['username']
+        is_admin = UserManager.is_admin(username)
+        task = TRexManager.get_task_by_id(task_id)
+        if not task:
+            return jsonify({'success': False, 'error': '任务不存在'}), 404
+        if not is_admin and task.get('username') != username:
+            return jsonify({'success': False, 'error': '无权查看其他用户的任务'}), 403
+
+        live_stats, live_stats_error = TRexManager.get_live_stats(task)
+        stats_history = TRexManager.get_stats_history(task_id)
+        recent_logs = TRexManager.get_task_logs(task_id)
+        can_stop = task.get('status') == 'running' and (is_admin or task.get('username') == username)
+
+        return jsonify({
+            'success': True,
+            'task': task,
+            'live_stats': live_stats,
+            'live_stats_error': live_stats_error,
+            'stats_history': stats_history,
+            'recent_logs': recent_logs,
+            'can_stop': can_stop,
+        })
+    except Exception as e:
+        logger.error(f"获取任务详情失败(task_id={task_id}): {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route("/api/trex/tasks/<int:task_id>/stop", methods=['POST'])
+def api_stop_trex_task_by_id(task_id):
+    """停止指定任务（本人或管理员）"""
+    if 'username' not in session:
+        return jsonify({'success': False, 'error': '用户未登录'}), 401
+
+    try:
+        username = session['username']
+        is_admin = UserManager.is_admin(username)
+        task = TRexManager.get_task_by_id(task_id)
+        if not task:
+            return jsonify({'success': False, 'error': '任务不存在'}), 404
+        if not is_admin and task.get('username') != username:
+            return jsonify({'success': False, 'error': '无权停止其他用户的任务'}), 403
+
+        if is_admin and task.get('username') != username:
+            success, message = TRexManager.stop_task_by_admin(task_id, username)
+        else:
+            success, message = TRexManager.stop_task_by_id(task_id)
+
+        return jsonify({
+            'success': success,
+            'message': message if success else None,
+            'error': message if not success else None,
+        })
+    except Exception as e:
+        logger.error(f"停止任务失败(task_id={task_id}): {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/docs')
 def api_docs_redirect():

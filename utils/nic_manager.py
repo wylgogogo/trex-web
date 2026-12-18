@@ -34,6 +34,24 @@ DEVICE_PROFILES = {
         'media_type': 'electrical',
         'speed_gb': 1,
     },
+    ('0x8086', '0x1521'): {
+        'model': 'Intel I350 1GbE RJ45',
+        'kernel_driver': 'igb',
+        'media_type': 'electrical',
+        'speed_gb': 1,
+    },
+    ('0x8086', '0x1522'): {
+        'model': 'Intel I350 1GbE SFP Fiber',
+        'kernel_driver': 'igb',
+        'media_type': 'optical',
+        'speed_gb': 1,
+    },
+    ('0x8086', '0x10d3'): {
+        'model': 'Intel 82574L 1GbE RJ45',
+        'kernel_driver': 'e1000e',
+        'media_type': 'electrical',
+        'speed_gb': 1,
+    },
     ('0x10ec', '0x8167'): {
         'model': 'Realtek RTL8169/8110SC (管理口)',
         'kernel_driver': 'r8169',
@@ -534,6 +552,55 @@ def _sysfs_bind_pci(full_pci, target_driver):
     if new_drv != target_driver:
         raise RuntimeError(f'绑定 {full_pci} 到 {target_driver} 失败，当前驱动为 {new_drv}')
     return f'{full_pci}: {current_driver or "none"} -> {target_driver}'
+
+
+def probe_missing_macs_if_idle(short_pcis):
+    """当未运行 TRex 时，对处于 DPDK 态且缺少 MAC 缓存的网口短暂恢复内核态读取硬件 MAC 后再绑回"""
+    normalized = [_short_pci(str(p).strip()) for p in (short_pcis or []) if str(p).strip()]
+    with _NIC_OP_LOCK:
+        inventory, live = load_or_refresh_inventory()
+        if not normalized or _find_trex_pids_using_pcis(normalized):
+            return inventory, live
+
+        probed_any = False
+        for pci in normalized:
+            inv = inventory.get(pci) or {}
+            lv = live.get(pci) or {}
+            if inv.get('mac'):
+                continue
+            dpdk_drv = lv.get('current_driver')
+            kernel_drv = inv.get('kernel_driver')
+            full_pci = inv.get('full_pci') or f'0000:{pci}'
+            if dpdk_drv not in DPDK_DRIVERS or not kernel_drv or kernel_drv == 'unknown':
+                continue
+
+            try:
+                _sysfs_bind_pci(full_pci, kernel_drv)
+                dev_net = Path(f'/sys/bus/pci/devices/{full_pci}/net')
+                ifaces = []
+                for _ in range(10):
+                    if dev_net.exists():
+                        ifaces = sorted(os.listdir(dev_net))
+                        if ifaces:
+                            break
+                    time.sleep(0.1)
+                if ifaces:
+                    load_or_refresh_inventory()
+                    for iface in ifaces:
+                        _run(['ip', 'addr', 'flush', 'dev', iface])
+                        _run(['ip', 'link', 'set', iface, 'down'])
+                probed_any = True
+            except Exception as exc:
+                logger.warning(f'临时探测网口 {pci} 硬件 MAC 失败: {exc}')
+            finally:
+                try:
+                    _sysfs_bind_pci(full_pci, dpdk_drv)
+                except Exception as exc:
+                    logger.warning(f'探测后恢复网口 {pci} 至 {dpdk_drv} 失败: {exc}')
+
+        if probed_any:
+            inventory, live = load_or_refresh_inventory()
+        return inventory, live
 
 
 def _find_trex_pids_using_pcis(pcis):

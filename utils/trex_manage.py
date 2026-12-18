@@ -20,6 +20,7 @@ import subprocess
 import threading
 import signal
 import time
+import inspect
 from collections import deque
 import yaml
 from utils.nic_manager import ensure_cfg_ports_ready, load_or_refresh_inventory
@@ -34,6 +35,10 @@ class TRexManager:
 
     _live_stats = {}
     _live_stats_lock = threading.Lock()
+    _stats_history = {}
+    _last_history_ts = {}
+    _finished_stats = {}
+    _port_counters_cache = {}
     _temp_profiles = {}
     _temp_profiles_lock = threading.Lock()
     _startup_progress = {}
@@ -144,6 +149,79 @@ class TRexManager:
             return str(ipaddress.ip_address(value))
         except ValueError as exc:
             raise ValueError(f'{field_name} 格式不正确: {value}') from exc
+
+    @staticmethod
+    def _validate_ip_range(start_ip, end_ip, side_label):
+        start_norm = TRexManager._validate_ip_address(start_ip, f'{side_label}起始 IP')
+        end_norm = TRexManager._validate_ip_address(end_ip, f'{side_label}结束 IP')
+        start_obj = ipaddress.ip_address(start_norm)
+        end_obj = ipaddress.ip_address(end_norm)
+        if start_obj.version != end_obj.version:
+            raise ValueError(f'{side_label}起始 IP 与结束 IP 版本不一致')
+        if int(start_obj) > int(end_obj):
+            raise ValueError(f'{side_label}起始 IP ({start_norm}) 不能大于结束 IP ({end_norm})')
+        return start_norm, end_norm
+
+    @staticmethod
+    def _normalize_replay_ip_params(extra_params):
+        cs = TRexManager._normalize_astf_value(extra_params.get('client_start_ip'))
+        ce = TRexManager._normalize_astf_value(extra_params.get('client_end_ip'))
+        c_raw = TRexManager._normalize_astf_value(extra_params.get('client_ip'))
+        if cs or ce:
+            if not (cs and ce):
+                raise ValueError('REPLAY 客户端 IP 范围需要同时填写起始和结束地址')
+            cs, ce = TRexManager._validate_ip_range(cs, ce, '客户端')
+            extra_params['client_start_ip'] = cs
+            extra_params['client_end_ip'] = ce
+            extra_params['client_ip'] = f'{cs} {ce}'
+        elif c_raw:
+            parts = c_raw.split()
+            if len(parts) != 2:
+                raise ValueError('REPLAY 客户端 IP 范围格式不正确，应为: 起始IP 结束IP')
+            cs, ce = TRexManager._validate_ip_range(parts[0], parts[1], '客户端')
+            extra_params['client_start_ip'] = cs
+            extra_params['client_end_ip'] = ce
+            extra_params['client_ip'] = f'{cs} {ce}'
+
+        ss = TRexManager._normalize_astf_value(extra_params.get('server_start_ip'))
+        se = TRexManager._normalize_astf_value(extra_params.get('server_end_ip'))
+        s_raw = TRexManager._normalize_astf_value(extra_params.get('server_ip'))
+        if ss or se:
+            if not (ss and se):
+                raise ValueError('REPLAY 服务端 IP 范围需要同时填写起始和结束地址')
+            ss, se = TRexManager._validate_ip_range(ss, se, '服务端')
+            extra_params['server_start_ip'] = ss
+            extra_params['server_end_ip'] = se
+            extra_params['server_ip'] = f'{ss} {se}'
+        elif s_raw:
+            parts = s_raw.split()
+            if len(parts) != 2:
+                raise ValueError('REPLAY 服务端 IP 范围格式不正确，应为: 起始IP 结束IP')
+            ss, se = TRexManager._validate_ip_range(parts[0], parts[1], '服务端')
+            extra_params['server_start_ip'] = ss
+            extra_params['server_end_ip'] = se
+            extra_params['server_ip'] = f'{ss} {se}'
+
+    @staticmethod
+    def _normalize_stl_ip_params(extra_params):
+        for prefix, label in (('client', 'STL 客户端'), ('server', 'STL 服务端')):
+            start_key = f'{prefix}_start_ip'
+            end_key = f'{prefix}_end_ip'
+            s = TRexManager._normalize_astf_value(extra_params.get(start_key))
+            e = TRexManager._normalize_astf_value(extra_params.get(end_key))
+            if not s and not e:
+                extra_params.pop(start_key, None)
+                extra_params.pop(end_key, None)
+                continue
+            if s and not e:
+                e = s
+            elif e and not s:
+                s = e
+            s, e = TRexManager._validate_ip_range(s, e, label)
+            if ipaddress.ip_address(s).version != 4 or ipaddress.ip_address(e).version != 4:
+                raise ValueError(f'{label}目前仅支持 IPv4 地址覆盖')
+            extra_params[start_key] = s
+            extra_params[end_key] = e
 
     @staticmethod
     def _replace_call_arg(call_text, arg_name, rendered_value, pattern=None):
@@ -423,16 +501,15 @@ class TRexManager:
             params['multiplier'] = multiplier
 
         if mode == 'replay':
-            if extra_params.get('av_num'):
+            if extra_params.get('av_num') not in (None, ''):
                 params['av_num'] = extra_params['av_num']
-            if extra_params.get('ips_num'):
+            if extra_params.get('ips_num') not in (None, ''):
                 params['ips_num'] = extra_params['ips_num']
-            if extra_params.get('cps'):
+            if extra_params.get('cps') not in (None, ''):
                 params['cps'] = extra_params['cps']
-            if extra_params.get('server_ip'):
-                params['server_ip'] = extra_params['server_ip']
-            if extra_params.get('client_ip'):
-                params['client_ip'] = extra_params['client_ip']
+            for k in ('client_start_ip', 'client_end_ip', 'server_start_ip', 'server_end_ip', 'server_ip', 'client_ip'):
+                if extra_params.get(k):
+                    params[k] = extra_params[k]
         elif mode == 're2pcap':
             if extra_params.get('download_url'):
                 params['download_url'] = extra_params['download_url']
@@ -462,6 +539,9 @@ class TRexManager:
                 params['stl_rate_mode'] = extra_params['stl_rate_mode']
             if extra_params.get('stl_rate_value'):
                 params['stl_rate_value'] = extra_params['stl_rate_value']
+            for k in ('client_start_ip', 'client_end_ip', 'server_start_ip', 'server_end_ip'):
+                if extra_params.get(k):
+                    params[k] = extra_params[k]
 
         return params
 
@@ -496,109 +576,34 @@ class TRexManager:
         if bool(server_start) != bool(server_end):
             raise ValueError('服务端 IP 范围需要同时填写起始和结束地址')
 
-        content = Path(source_path).read_text()
+        content = Path(source_path).read_text(encoding='utf-8', errors='replace')
         metadata = TRexManager._parse_astf_metadata(content)
+        runtime_overrides = {}
 
         if client_start and client_end:
-            client_start = TRexManager._validate_ip_address(client_start, '客户端起始 IP')
-            client_end = TRexManager._validate_ip_address(client_end, '客户端结束 IP')
-            content = TRexManager._replace_nth_call(
-                content,
-                r'ASTFIPGenDist\s*\(.*?\)',
-                1,
-                lambda call: TRexManager._replace_call_arg(
-                    call,
-                    'ip_range',
-                    f'["{client_start}", "{client_end}"]',
-                    r'ip_range\s*=\s*\[[^\]]*\]'
-                ),
-                '配置文件中未找到客户端 ASTFIPGenDist 配置'
-            )
+            client_start, client_end = TRexManager._validate_ip_range(client_start, client_end, '客户端')
             metadata['client_range'] = [client_start, client_end]
+            runtime_overrides['client_range'] = [client_start, client_end]
 
         if server_start and server_end:
-            server_start = TRexManager._validate_ip_address(server_start, '服务端起始 IP')
-            server_end = TRexManager._validate_ip_address(server_end, '服务端结束 IP')
-            content = TRexManager._replace_nth_call(
-                content,
-                r'ASTFIPGenDist\s*\(.*?\)',
-                2,
-                lambda call: TRexManager._replace_call_arg(
-                    call,
-                    'ip_range',
-                    f'["{server_start}", "{server_end}"]',
-                    r'ip_range\s*=\s*\[[^\]]*\]'
-                ),
-                '配置文件中未找到服务端 ASTFIPGenDist 配置'
-            )
+            server_start, server_end = TRexManager._validate_ip_range(server_start, server_end, '服务端')
             metadata['server_range'] = [server_start, server_end]
+            runtime_overrides['server_range'] = [server_start, server_end]
 
         if ip_offset:
             ip_offset = TRexManager._validate_ip_address(ip_offset, 'IP Offset')
-            content = TRexManager._replace_nth_call(
-                content,
-                r'ASTFIPGenGlobal\s*\(.*?\)',
-                1,
-                lambda call: TRexManager._replace_call_arg(
-                    call,
-                    'ip_offset',
-                    f'"{ip_offset}"',
-                    r'ip_offset\s*=\s*(?:"[^"]*"|\'[^\']*\')'
-                ),
-                '配置文件中未找到 ASTFIPGenGlobal 配置'
-            )
             metadata['ip_offset'] = ip_offset
+            runtime_overrides['ip_offset'] = ip_offset
 
         if astf_cps:
             try:
                 cps_value = float(astf_cps)
             except ValueError as exc:
                 raise ValueError(f'ASTF CPS 格式不正确: {astf_cps}') from exc
-
-            orig_cps = metadata.get('astf_cps')
-            if orig_cps is not None and abs(float(orig_cps) - cps_value) < 1e-9:
-                pass
-            elif re.search(r'ASTFCapInfo\s*\(', content):
-                content = TRexManager._replace_nth_call(
-                    content,
-                    r'ASTFCapInfo\s*\(.*?\)',
-                    1,
-                    lambda call: TRexManager._replace_call_arg(
-                        call,
-                        'cps',
-                        str(cps_value),
-                        r'cps\s*=\s*[^,)]+'
-                    ),
-                    '配置文件中未找到 ASTFCapInfo 配置'
-                )
-                metadata['astf_cps'] = cps_value
-            elif re.search(r'ASTFTCPClientTemplate\s*\(', content):
-                base_total = float(orig_cps or 0)
-                client_pattern = re.compile(r'ASTFTCPClientTemplate\s*\(.*?\)', re.S)
-                replaced_any = False
-
-                def scale_client_call(match):
-                    nonlocal replaced_any
-                    call = match.group(0)
-                    cps_match = re.search(r'cps\s*=\s*([0-9]+(?:\.[0-9]+)?)', call)
-                    if cps_match and base_total > 0:
-                        current_value = float(cps_match.group(1))
-                        new_value = max(current_value * (cps_value / base_total), 0.000001)
-                        val_str = repr(round(new_value, 6))
-                    else:
-                        val_str = str(cps_value)
-                    replaced_any = True
-                    return TRexManager._replace_call_arg(
-                        call,
-                        'cps',
-                        val_str,
-                        r'cps\s*=\s*[^,)]+',
-                    )
-
-                content = client_pattern.sub(scale_client_call, content)
-                if not replaced_any:
-                    raise ValueError('配置文件中未找到可更新的 ASTFTCPClientTemplate 配置')
-                metadata['astf_cps'] = cps_value
+            if cps_value <= 0:
+                raise ValueError('ASTF CPS 必须大于 0')
+            metadata['astf_cps'] = cps_value
+            runtime_overrides['astf_cps'] = cps_value
 
         meta_line = '# TREX_WEB_ASTF_META: ' + json.dumps(metadata, ensure_ascii=False)
         meta_marker = '# TREX_WEB_ASTF_META:'
@@ -610,10 +615,128 @@ class TRexManager:
         else:
             content = meta_line + '\n' + content
 
+        wrapper_block = f'''
+
+# --- TRex Web Runtime ASTF Overrides ---
+import inspect as _trex_web_inspect
+from trex.astf.api import (
+    ASTFIPGen as _TrexWebASTFIPGen,
+    ASTFIPGenDist as _TrexWebASTFIPGenDist,
+    ASTFIPGenGlobal as _TrexWebASTFIPGenGlobal,
+)
+
+_TREX_WEB_RUNTIME_OVERRIDES = {json.dumps(runtime_overrides, ensure_ascii=False)}
+_TREX_WEB_ORIG_REGISTER = register
+
+
+class _TrexWebAstfProfileWrapper(object):
+    def __init__(self, orig_prof):
+        self._orig = orig_prof
+
+    def get_profile(self, tunables=None, **kwargs):
+        orig_fn = self._orig.get_profile
+        sig = _trex_web_inspect.signature(orig_fn)
+        params = sig.parameters
+        has_kwargs = any(p.kind == _trex_web_inspect.Parameter.VAR_KEYWORD for p in params.values())
+        call_kwargs = dict(kwargs)
+        if 'tunables' in params or has_kwargs:
+            call_kwargs['tunables'] = [] if tunables is None else tunables
+        else:
+            call_kwargs.pop('tunables', None)
+
+        if not params:
+            profile = orig_fn()
+        else:
+            filtered = {{k: v for k, v in call_kwargs.items() if k in params or has_kwargs}}
+            profile = orig_fn(**filtered)
+
+        if profile is None:
+            return None
+
+        ov = _TREX_WEB_RUNTIME_OVERRIDES
+        templates = getattr(profile, 'templates', None) or []
+        port_counts = {{}}
+        for _tpl in templates:
+            _st = _tpl.fields.get('server_template')
+            _assoc = _st.fields.get('assoc') if _st else None
+            _port = getattr(_assoc, 'port', None)
+            if _port is not None:
+                port_counts[_port] = port_counts.get(_port, 0) + 1
+
+        c_override = ov.get('client_range')
+        s_override = ov.get('server_range')
+        offset_override = ov.get('ip_offset')
+
+        for tpl in templates:
+            ct = tpl.fields.get('client_template')
+            if not ct:
+                continue
+            old_gen = ct.fields.get('ip_gen')
+            old_c = old_gen.fields.get('dist_client') if old_gen else None
+            old_s = old_gen.fields.get('dist_server') if old_gen else None
+            old_g = old_gen.fields.get('glob') if old_gen else None
+
+            c_range = list(c_override) if c_override else ([old_c.ip_start, old_c.ip_end] if old_c else ['16.0.0.1', '16.0.0.255'])
+            s_range = list(s_override) if s_override else ([old_s.ip_start, old_s.ip_end] if old_s else ['48.0.0.1', '48.0.255.255'])
+            c_dist_mode = (getattr(old_c, 'distribution', None) or 'seq') if old_c else 'seq'
+            s_dist_mode = (getattr(old_s, 'distribution', None) or 'seq') if old_s else 'seq'
+            c_per_core = old_c.fields.get('per_core_distribution') if old_c and hasattr(old_c, 'fields') else None
+            s_per_core = old_s.fields.get('per_core_distribution') if old_s and hasattr(old_s, 'fields') else None
+
+            new_c = _TrexWebASTFIPGenDist(ip_range=c_range, distribution=c_dist_mode, per_core_distribution=c_per_core)
+            new_s = _TrexWebASTFIPGenDist(ip_range=s_range, distribution=s_dist_mode, per_core_distribution=s_per_core)
+            if offset_override:
+                s_offset = old_g.fields.get('ip_offset_server') if old_g and hasattr(old_g, 'fields') else None
+                new_g = _TrexWebASTFIPGenGlobal(ip_offset=offset_override, ip_offset_server=s_offset)
+            elif old_g is not None:
+                new_g = old_g
+            else:
+                new_g = _TrexWebASTFIPGenGlobal()
+
+            ct.fields['ip_gen'] = _TrexWebASTFIPGen(glob=new_g, dist_client=new_c, dist_server=new_s)
+
+            if s_override:
+                st = tpl.fields.get('server_template')
+                assoc = st.fields.get('assoc') if st else None
+                rules = assoc.fields.get('rules', []) if assoc and hasattr(assoc, 'fields') else []
+                assoc_port = getattr(assoc, 'port', None)
+                if port_counts.get(assoc_port, 1) == 1:
+                    for rule in rules:
+                        if hasattr(rule, 'fields') and ('ip_start' in rule.fields or 'ip_end' in rule.fields):
+                            rule.fields['ip_start'] = s_override[0]
+                            rule.fields['ip_end'] = s_override[1]
+
+        if ov.get('astf_cps') is not None and templates:
+            target_cps = float(ov['astf_cps'])
+            base_total = sum(
+                float((t.fields.get('client_template').fields.get('cps') or 0))
+                for t in templates
+                if t.fields.get('client_template')
+            )
+            for tpl in templates:
+                ct = tpl.fields.get('client_template')
+                if not ct:
+                    continue
+                if base_total > 0:
+                    cur = float(ct.fields.get('cps') or 0)
+                    ct.fields['cps'] = round(max(cur * (target_cps / base_total), 0.000001), 6)
+                else:
+                    ct.fields['cps'] = round(max(target_cps / len(templates), 0.000001), 6)
+
+        if hasattr(profile, 'clear_cache'):
+            profile.clear_cache()
+        return profile
+
+
+def register():
+    return _TrexWebAstfProfileWrapper(_TREX_WEB_ORIG_REGISTER())
+'''
+
+        content = content.rstrip() + '\n' + wrapper_block
         target_dir = TRexManager._get_astf_root_dir(username)
         fd, temp_path = tempfile.mkstemp(prefix='runtime_', suffix='.py', dir=target_dir)
         os.close(fd)
-        Path(temp_path).write_text(content)
+        Path(temp_path).write_text(content, encoding='utf-8')
         return temp_path, True
 
     @staticmethod
@@ -863,7 +986,9 @@ def register():
 
     @staticmethod
     def _update_live_stats(task_id, updates):
-        """更新任务实时统计缓存"""
+        """更新任务实时统计缓存与历史时序曲线"""
+        now_ts = time.time()
+        now_label = datetime.now().strftime('%H:%M:%S')
         with TRexManager._live_stats_lock:
             current = TRexManager._live_stats.get(task_id, {
                 'tx_bps': 0.0,
@@ -892,6 +1017,91 @@ def register():
             current.update({k: v for k, v in updates.items() if v is not None})
             current['updated_at'] = datetime.now().isoformat()
             TRexManager._live_stats[task_id] = current
+
+            hist = TRexManager._stats_history.get(task_id)
+            if hist is None:
+                hist = deque(maxlen=180)
+                TRexManager._stats_history[task_id] = hist
+
+            last_ts = TRexManager._last_history_ts.get(task_id, 0.0)
+            has_signal = any([
+                current.get('tx_bps_l1') or current.get('tx_bps'),
+                current.get('rx_bps_l1') or current.get('rx_bps'),
+                current.get('tx_pps'),
+                current.get('rx_pps'),
+                current.get('opackets'),
+            ])
+            if (len(hist) == 0 and has_signal) or (now_ts - last_ts >= 1.5 and (updates or has_signal)):
+                TRexManager._last_history_ts[task_id] = now_ts
+                hist.append({
+                    'time': now_label,
+                    'ts': round(now_ts, 2),
+                    'tx_bps': float(current.get('tx_bps') or 0.0),
+                    'tx_bps_l1': float(current.get('tx_bps_l1') or current.get('tx_bps') or 0.0),
+                    'rx_bps': float(current.get('rx_bps') or 0.0),
+                    'rx_bps_l1': float(current.get('rx_bps_l1') or current.get('rx_bps') or 0.0),
+                    'tx_pps': float(current.get('tx_pps') or 0.0),
+                    'rx_pps': float(current.get('rx_pps') or 0.0),
+                    'tx_cps': float(current.get('tx_cps') or 0.0),
+                    'drop_rate_bps': float(current.get('drop_rate_bps') or 0.0),
+                    'cpu_util': float(current.get('cpu_util') or 0.0),
+                    'active_flows': int(current.get('active_flows') or 0),
+                    'queue_full': int(current.get('queue_full') or 0),
+                })
+
+    @staticmethod
+    def _update_text_port_counters(task_id, field, values):
+        """根据 TRex 文本表按口累计计数器推算单口收发速率并填充 ports"""
+        now_ts = time.time()
+        with TRexManager._live_stats_lock:
+            cache = TRexManager._port_counters_cache.setdefault(task_id, {
+                'ports': {},
+                'prev': {},
+                'prev_ts': {},
+            })
+            prev_vals = cache['prev'].get(field)
+            prev_ts = cache['prev_ts'].get(field)
+            dt = (now_ts - prev_ts) if prev_ts else 0.0
+
+            ports_map = cache['ports']
+            for idx, val in enumerate(values):
+                entry = ports_map.setdefault(idx, {
+                    'port_id': idx,
+                    'name': f'端口 {idx}',
+                    'link': 'UP',
+                    'tx_bps': 0.0,
+                    'tx_bps_l1': 0.0,
+                    'rx_bps': 0.0,
+                    'rx_bps_l1': 0.0,
+                    'tx_pps': 0.0,
+                    'rx_pps': 0.0,
+                    'opackets': 0,
+                    'ipackets': 0,
+                    'obytes': 0,
+                    'ibytes': 0,
+                })
+                entry[field] = val
+                if prev_vals and idx < len(prev_vals) and dt >= 0.3:
+                    delta = max(0, val - prev_vals[idx])
+                    rate = delta / dt
+                    if field == 'opackets':
+                        entry['tx_pps'] = round(rate, 2)
+                    elif field == 'ipackets':
+                        entry['rx_pps'] = round(rate, 2)
+                    elif field == 'obytes':
+                        bps = round(rate * 8.0, 2)
+                        entry['tx_bps'] = bps
+                        entry['tx_bps_l1'] = bps
+                    elif field == 'ibytes':
+                        bps = round(rate * 8.0, 2)
+                        entry['rx_bps'] = bps
+                        entry['rx_bps_l1'] = bps
+
+            cache['prev'][field] = list(values)
+            cache['prev_ts'][field] = now_ts
+            ordered_ports = [dict(ports_map[i]) for i in sorted(ports_map.keys())]
+            total_rx_pps = sum(p.get('rx_pps', 0.0) for p in ordered_ports) if field == 'ipackets' and prev_vals and dt >= 0.3 else None
+            return ordered_ports, total_rx_pps
 
     @staticmethod
     def _parse_output_line(task_id, line):
@@ -976,6 +1186,10 @@ def register():
             ]
             if values:
                 updates[field] = sum(values)
+                ordered_ports, rx_pps_calc = TRexManager._update_text_port_counters(task_id, field, values)
+                updates['ports'] = ordered_ports
+                if rx_pps_calc is not None:
+                    updates['rx_pps'] = rx_pps_calc
 
         if updates:
             TRexManager._update_live_stats(task_id, updates)
@@ -1003,18 +1217,179 @@ def register():
 
     @staticmethod
     def get_live_stats(task):
-        """获取当前 TRex 实时统计"""
-        if not task or task.get('status') != 'running':
+        """获取当前或已保留的 TRex 统计快照"""
+        if not task:
             return None, None
 
         task_id = task.get('id')
         with TRexManager._live_stats_lock:
-            stats = TRexManager._live_stats.get(task_id)
+            if task.get('status') == 'running':
+                stats = TRexManager._live_stats.get(task_id)
+                if not stats:
+                    return None, '等待 t-rex-64 输出实时统计...'
+                return dict(stats), None
+            finished = TRexManager._finished_stats.get(task_id)
+            return (dict(finished), None) if finished else (None, None)
 
-        if not stats:
-            return None, '等待 t-rex-64 输出实时统计...'
+    @staticmethod
+    def get_stats_history(task_id):
+        """获取任务统计历史时序点"""
+        with TRexManager._live_stats_lock:
+            hist = TRexManager._stats_history.get(task_id)
+            return list(hist) if hist else []
 
-        return dict(stats), None
+    @staticmethod
+    def reconcile_running_tasks():
+        """检查所有标记为 running 的任务 PID，清理已退出的残留状态"""
+        stale_ids = []
+        with sqlite3.connect(db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute('SELECT id, pid, end_time FROM trex_tasks WHERE status = "running"')
+            rows = cursor.fetchall()
+        now = datetime.now()
+        for tid, pid, end_time_str in rows:
+            if not pid or not TRexManager.is_process_running(pid):
+                stale_ids.append((tid, 'completed'))
+                continue
+            if end_time_str:
+                try:
+                    if now > datetime.fromisoformat(end_time_str):
+                        TRexManager.stop_task_by_id(tid)
+                except ValueError:
+                    pass
+        for tid, st in stale_ids:
+            TRexManager.update_task_status(tid, st)
+
+    @staticmethod
+    def get_task_by_id(task_id):
+        """根据 ID 获取单个任务详情"""
+        with sqlite3.connect(db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT id, username, mode, config_file, duration, multiplier,
+                       run_params, start_time, end_time, status, pid, created_at, error_message
+                FROM trex_tasks
+                WHERE id = ?
+            ''', (task_id,))
+            row = cursor.fetchone()
+            if not row:
+                return None
+            columns = [d[0] for d in cursor.description]
+            task = TRexManager._decode_task_run_params(dict(zip(columns, row)))
+
+        if task['status'] == 'running' and task.get('pid'):
+            if not TRexManager.is_process_running(task['pid']):
+                TRexManager.update_task_status(task['id'], 'completed')
+                task['status'] = 'completed'
+        return task
+
+    @staticmethod
+    def query_tasks(
+        username,
+        is_admin=False,
+        scope='all',
+        status_filter='all',
+        mode_filter='all',
+        keyword='',
+        filter_username=None,
+        only_mine=False,
+        page=1,
+        page_size=15,
+    ):
+        """查询当前任务与历史任务（支持权限隔离、多条件筛选与分页）"""
+        TRexManager.reconcile_running_tasks()
+        page = max(1, int(page or 1))
+        page_size = max(1, min(100, int(page_size or 15)))
+        scope = (scope or 'all').strip().lower()
+        status_filter = (status_filter or 'all').strip().lower()
+        mode_filter = (mode_filter or 'all').strip().lower()
+        keyword = (keyword or '').strip()
+
+        base_clauses = []
+        base_params = []
+        if not is_admin or only_mine:
+            base_clauses.append('username = ?')
+            base_params.append(username)
+        elif filter_username and filter_username != 'all':
+            base_clauses.append('username = ?')
+            base_params.append(filter_username)
+
+        base_where = ('WHERE ' + ' AND '.join(base_clauses)) if base_clauses else ''
+
+        clauses = list(base_clauses)
+        params = list(base_params)
+        if scope == 'running':
+            clauses.append("status = 'running'")
+        elif scope == 'history':
+            clauses.append("status != 'running'")
+
+        if status_filter and status_filter != 'all':
+            clauses.append('status = ?')
+            params.append(status_filter)
+
+        if mode_filter and mode_filter != 'all':
+            clauses.append('LOWER(mode) = ?')
+            params.append(mode_filter)
+
+        if keyword:
+            like = f'%{keyword}%'
+            clauses.append('(CAST(id AS TEXT) LIKE ? OR config_file LIKE ? OR username LIKE ? OR mode LIKE ? OR COALESCE(run_params, "") LIKE ?)')
+            params.extend([like, like, like, like, like])
+
+        where_sql = ('WHERE ' + ' AND '.join(clauses)) if clauses else ''
+
+        with sqlite3.connect(db_path) as conn:
+            cursor = conn.cursor()
+
+            running_where = (base_where + " AND status = 'running'") if base_where else "WHERE status = 'running'"
+            cursor.execute(f'''
+                SELECT id, username, mode, config_file, duration, multiplier,
+                       run_params, start_time, end_time, status, pid, created_at, error_message
+                FROM trex_tasks
+                {running_where}
+                ORDER BY id DESC
+            ''', base_params)
+            cols = [d[0] for d in cursor.description]
+            running_tasks = [TRexManager._decode_task_run_params(dict(zip(cols, r))) for r in cursor.fetchall()]
+
+            history_where = (base_where + " AND status != 'running'") if base_where else "WHERE status != 'running'"
+            cursor.execute(f'SELECT COUNT(*) FROM trex_tasks {history_where}', base_params)
+            history_count = cursor.fetchone()[0]
+
+            cursor.execute(f'SELECT COUNT(*) FROM trex_tasks {where_sql}', params)
+            total_count = cursor.fetchone()[0]
+            total_pages = max(1, (total_count + page_size - 1) // page_size)
+            offset = (page - 1) * page_size
+
+            cursor.execute(f'''
+                SELECT id, username, mode, config_file, duration, multiplier,
+                       run_params, start_time, end_time, status, pid, created_at, error_message
+                FROM trex_tasks
+                {where_sql}
+                ORDER BY id DESC
+                LIMIT ? OFFSET ?
+            ''', params + [page_size, offset])
+            cols = [d[0] for d in cursor.description]
+            tasks = [TRexManager._decode_task_run_params(dict(zip(cols, r))) for r in cursor.fetchall()]
+
+        for t in running_tasks:
+            stats, _ = TRexManager.get_live_stats(t)
+            t['live_stats'] = stats
+        for t in tasks:
+            if t['status'] == 'running':
+                stats, _ = TRexManager.get_live_stats(t)
+                t['live_stats'] = stats
+
+        return {
+            'running_tasks': running_tasks,
+            'tasks': tasks,
+            'running_count': len(running_tasks),
+            'history_count': history_count,
+            'total_count': total_count,
+            'total_pages': total_pages,
+            'current_page': page,
+            'page_size': page_size,
+        }
 
     @staticmethod
     def get_config_files(username, mode, scope='all'):
@@ -1255,12 +1630,15 @@ def register():
             # 构建命令
             user_trex_dir = f'/home/{username}/trex'
             if mode == 'replay':
+                TRexManager._normalize_replay_ip_params(extra_params)
                 config_path = REPLY_CONFIG
             elif mode == 're2pcap':
                 config_path, temp_profile_path, pcap_count, re2pcap_params = TRexManager._build_re2pcap_runtime(username, extra_params)
                 extra_params.update(re2pcap_params)
                 extra_params['pcap_count'] = pcap_count
             else:
+                if mode == 'stl':
+                    TRexManager._normalize_stl_ip_params(extra_params)
                 config_path = os.path.join(user_trex_dir, mode, config_file)
             cfg_path = f'/home/{username}/trex_cfg.yaml'
 
@@ -1295,11 +1673,11 @@ def register():
 
                 # 构建回放包参数
                 params = []
-                if extra_params.get('av_num'):
+                if extra_params.get('av_num') not in (None, ''):
                     params.append(f"av_num={extra_params['av_num']}")
-                if extra_params.get('ips_num'):
+                if extra_params.get('ips_num') not in (None, ''):
                     params.append(f"ips_num={extra_params['ips_num']}")
-                if extra_params.get('cps'):
+                if extra_params.get('cps') not in (None, ''):
                     params.append(f"cps={extra_params['cps']}")
                 if extra_params.get('server_ip'):
                     params.append(f'server_ip="{extra_params["server_ip"]}"')
@@ -1340,6 +1718,14 @@ def register():
                         '--duration', str(duration),
                         '--mult', str(final_multiplier),
                     ]
+                    if extra_params.get('client_start_ip'):
+                        cmd.extend(['--client-start-ip', extra_params['client_start_ip']])
+                    if extra_params.get('client_end_ip'):
+                        cmd.extend(['--client-end-ip', extra_params['client_end_ip']])
+                    if extra_params.get('server_start_ip'):
+                        cmd.extend(['--server-start-ip', extra_params['server_start_ip']])
+                    if extra_params.get('server_end_ip'):
+                        cmd.extend(['--server-end-ip', extra_params['server_end_ip']])
                 else:
                     task_multiplier = multiplier if multiplier not in (None, '') else 1
                     cmd = [
@@ -1535,7 +1921,23 @@ def register():
 
             if status != 'running':
                 with TRexManager._live_stats_lock:
-                    TRexManager._live_stats.pop(task_id, None)
+                    TRexManager._port_counters_cache.pop(task_id, None)
+                    TRexManager._last_history_ts.pop(task_id, None)
+                    live = TRexManager._live_stats.pop(task_id, None)
+                    if live:
+                        TRexManager._finished_stats[task_id] = live
+                        while len(TRexManager._finished_stats) > 30:
+                            oldest = next(iter(TRexManager._finished_stats))
+                            TRexManager._finished_stats.pop(oldest, None)
+                    while len(TRexManager._stats_history) > 35:
+                        oldest_h = None
+                        for tid in TRexManager._stats_history:
+                            if tid not in TRexManager._live_stats:
+                                oldest_h = tid
+                                break
+                        if oldest_h is None:
+                            break
+                        TRexManager._stats_history.pop(oldest_h, None)
                 TRexManager._cleanup_temp_profile(task_id)
         except Exception as e:
             logger.error(f"更新任务状态失败: {e}")

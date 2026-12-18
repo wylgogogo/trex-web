@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import argparse
+import base64
 from collections import deque
+import ipaddress
 import json
 import os
 import re
@@ -29,9 +31,159 @@ def load_trex_stl_api(trex_dir):
     if api_path not in sys.path:
         sys.path.insert(0, api_path)
 
-    from trex.stl.api import STLClient, STLProfile  # noqa: E402
+    from trex.stl.api import Ether, IP, STLClient, STLProfile, TCP, UDP  # noqa: E402
 
-    return STLClient, STLProfile
+    return STLClient, STLProfile, Ether, IP, TCP, UDP
+
+
+def normalize_ip_range(start_ip, end_ip, label):
+    start = str(start_ip or '').strip()
+    end = str(end_ip or '').strip()
+    if not start and not end:
+        return None
+    if start and not end:
+        end = start
+    elif end and not start:
+        start = end
+
+    try:
+        start_obj = ipaddress.ip_address(start)
+    except ValueError as exc:
+        raise ValueError(f'{label}起始 IP 格式不正确: {start}') from exc
+    try:
+        end_obj = ipaddress.ip_address(end)
+    except ValueError as exc:
+        raise ValueError(f'{label}结束 IP 格式不正确: {end}') from exc
+
+    if start_obj.version != 4 or end_obj.version != 4:
+        raise ValueError(f'{label}目前仅支持 IPv4 地址覆盖')
+    if int(start_obj) > int(end_obj):
+        raise ValueError(f'{label}起始 IP ({start}) 不能大于结束 IP ({end})')
+    return str(start_obj), str(end_obj)
+
+
+def patch_stream_ip(stream, ether_cls, ip_cls, tcp_cls, udp_cls, src_range=None, dst_range=None):
+    """覆盖单条 STL 流的基础包头 IP 及 VM IP 变量，同时保留非 IP VM 指令与校验和修复"""
+    if not src_range and not dst_range:
+        return stream
+
+    j = stream.to_json()
+    pkt_info = j.get('packet') or {}
+    binary_b64 = pkt_info.get('binary')
+    if not binary_b64:
+        return stream
+
+    raw = base64.b64decode(binary_b64)
+    pkt = ether_cls(raw)
+    if ip_cls not in pkt:
+        return stream
+
+    ip_layer = pkt[ip_cls]
+    ip_offset = len(raw) - len(bytes(ip_layer))
+    src_offset = ip_offset + 12
+    dst_offset = ip_offset + 16
+
+    if src_range:
+        ip_layer.src = src_range[0]
+    if dst_range:
+        ip_layer.dst = dst_range[0]
+
+    del ip_layer.chksum
+    if tcp_cls in pkt:
+        del pkt[tcp_cls].chksum
+    if udp_cls in pkt:
+        del pkt[udp_cls].chksum
+
+    new_raw = bytes(pkt)
+    pkt_info['binary'] = base64.b64encode(new_raw).decode('ascii')
+    j['packet'] = pkt_info
+
+    vm = j.get('vm')
+    if not isinstance(vm, dict):
+        vm = {'instructions': []}
+    ins = list(vm.get('instructions') or [])
+
+    remove_offsets = set()
+    if src_range:
+        remove_offsets.add(src_offset)
+    if dst_range:
+        remove_offsets.add(dst_offset)
+
+    filtered = []
+    removed_vars = set()
+    for inst in ins:
+        if inst.get('type') in ('write_flow_var', 'write_mask_flow_var') and inst.get('pkt_offset') in remove_offsets:
+            name = inst.get('name')
+            if name:
+                removed_vars.add(name)
+                if '.' in name:
+                    removed_vars.add(name.split('.', 1)[0])
+            continue
+        filtered.append(inst)
+
+    referenced = set()
+    for inst in filtered:
+        if inst.get('type') in ('write_flow_var', 'write_mask_flow_var') and inst.get('name'):
+            name = inst['name']
+            referenced.add(name)
+            if '.' in name:
+                referenced.add(name.split('.', 1)[0])
+        if inst.get('next_var'):
+            referenced.add(inst['next_var'])
+
+    orphan_vars = removed_vars - referenced
+    filtered = [
+        inst for inst in filtered
+        if not (inst.get('type') in ('flow_var', 'flow_var_rand_limit', 'tuple_var') and inst.get('name') in orphan_vars)
+    ]
+
+    fix_ins = [inst for inst in filtered if str(inst.get('type', '')).startswith('fix_checksum')]
+    other_ins = [inst for inst in filtered if not str(inst.get('type', '')).startswith('fix_checksum')]
+
+    added_vm = False
+    for var_name, ip_range, offset in (
+        ('_tw_src_ip', src_range, src_offset),
+        ('_tw_dst_ip', dst_range, dst_offset),
+    ):
+        if not ip_range or ip_range[0] == ip_range[1]:
+            continue
+        min_val = int(ipaddress.IPv4Address(ip_range[0]))
+        max_val = int(ipaddress.IPv4Address(ip_range[1]))
+        other_ins.append({
+            'type': 'flow_var',
+            'name': var_name,
+            'size': 4,
+            'op': 'inc',
+            'next_var': None,
+            'split_to_cores': (max_val - min_val + 1) >= 16,
+            'init_value': min_val,
+            'min_value': min_val,
+            'max_value': max_val,
+            'step': 1,
+        })
+        other_ins.append({
+            'type': 'write_flow_var',
+            'name': var_name,
+            'pkt_offset': offset,
+            'add_value': 0,
+            'is_big_endian': True,
+        })
+        added_vm = True
+
+    if added_vm:
+        has_ip_fix = any(
+            (inst.get('type') == 'fix_checksum_ipv4' and inst.get('pkt_offset') == ip_offset)
+            or inst.get('type') == 'fix_checksum_hw'
+            for inst in fix_ins
+        )
+        if not has_ip_fix:
+            fix_ins.append({'type': 'fix_checksum_ipv4', 'pkt_offset': ip_offset})
+
+    vm['instructions'] = other_ins + fix_ins
+    j['vm'] = vm
+    stream.fields['packet'] = j['packet']
+    stream.fields['vm'] = j['vm']
+    return stream
 
 
 def read_control_ports(cfg_path):
@@ -233,6 +385,10 @@ def main():
     parser.add_argument('--profile', required=True)
     parser.add_argument('--duration', required=True, type=int)
     parser.add_argument('--mult', default='1')
+    parser.add_argument('--client-start-ip', default='')
+    parser.add_argument('--client-end-ip', default='')
+    parser.add_argument('--server-start-ip', default='')
+    parser.add_argument('--server-end-ip', default='')
     parser.add_argument('--server', default='127.0.0.1')
     parser.add_argument('--startup-timeout', default=45, type=int)
     args = parser.parse_args()
@@ -250,7 +406,10 @@ def main():
         if not Path(args.cfg).exists():
             raise FileNotFoundError(f'TRex config not found: {args.cfg}')
 
-        STLClient, STLProfile = load_trex_stl_api(args.trex_dir)
+        STLClient, STLProfile, Ether, IP, TCP, UDP = load_trex_stl_api(args.trex_dir)
+
+        client_range = normalize_ip_range(args.client_start_ip, args.client_end_ip, 'STL 客户端')
+        server_range = normalize_ip_range(args.server_start_ip, args.server_end_ip, 'STL 服务端')
 
         sync_port, async_port = read_control_ports(args.cfg)
         log(f'Using STL control ports rpc={sync_port}, pub={async_port}')
@@ -266,18 +425,31 @@ def main():
         client.reset(ports=ports)
         profile_text = Path(args.profile).read_text(errors='ignore')
         tunables = ['--loop_count', '0'] if (args.duration > 0 and '--loop_count' in profile_text) else []
-        if tunables:
-            try:
-                profile = STLProfile.load_py(args.profile, port_id=ports[0], tunables=tunables)
-                log(f'Applied STL tunables {tunables} to loop continuously for {args.duration}s')
-            except Exception as tunable_exc:
-                log(f'Fallback to default STL tunables (reason: {tunable_exc})')
-                profile = STLProfile.load_py(args.profile, port_id=ports[0])
-        else:
-            profile = STLProfile.load_py(args.profile, port_id=ports[0])
-        streams = profile.get_streams()
-        for port_id in ports:
+        for idx, port_id in enumerate(ports):
+            direction = idx % 2
+            if tunables:
+                try:
+                    profile = STLProfile.load_py(args.profile, direction=direction, port_id=port_id, tunables=tunables)
+                    if idx == 0:
+                        log(f'Applied STL tunables {tunables} to loop continuously for {args.duration}s')
+                except Exception as tunable_exc:
+                    if idx == 0:
+                        log(f'Fallback to default STL tunables (reason: {tunable_exc})')
+                    profile = STLProfile.load_py(args.profile, direction=direction, port_id=port_id)
+            else:
+                profile = STLProfile.load_py(args.profile, direction=direction, port_id=port_id)
+            streams = profile.get_streams()
+            if client_range or server_range:
+                src_r = client_range if direction == 0 else server_range
+                dst_r = server_range if direction == 0 else client_range
+                streams = [
+                    patch_stream_ip(s, Ether, IP, TCP, UDP, src_range=src_r, dst_range=dst_r)
+                    for s in streams
+                ]
             client.add_streams(streams, ports=[port_id])
+
+        if client_range or server_range:
+            log(f'Applied STL IP override: client={client_range or "default"}, server={server_range or "default"}')
         client.clear_stats(ports=ports)
 
         port_infos = {info['index']: info for info in client.get_port_info(ports)}

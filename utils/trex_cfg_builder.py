@@ -4,7 +4,7 @@ import os
 import re
 from pathlib import Path
 import yaml
-from utils.nic_manager import _resolve_port_records
+from utils.nic_manager import _resolve_port_records, probe_missing_macs_if_idle
 
 PAIR_INSTANCE_ALLOC = {
     ('0a:00.0', '0a:00.1'): {'prefix': 'work_10g_1', 'zmq_pub_port': 4510, 'zmq_rpc_port': 4511, 'port_bandwidth_gb': 10, 'mbuf_2048': 204800},
@@ -111,8 +111,6 @@ def build_trex_cfg_yaml(port1, port2, net_mode='l2', options=None):
     pci0, pci1 = r0['pci'], r1['pci']
     mac0 = (r0.get('mac') or '').lower()
     mac1 = (r1.get('mac') or '').lower()
-    if not mac0 or not mac1:
-        raise ValueError('无法读取网口硬件 MAC 地址')
 
     inst = _instance_params(pci0, pci1)
 
@@ -147,6 +145,12 @@ def build_trex_cfg_yaml(port1, port2, net_mode='l2', options=None):
     dut_routes = []
 
     if net_mode == 'l2':
+        if not mac0 or not mac1:
+            inventory, _ = probe_missing_macs_if_idle([pci0, pci1])
+            mac0 = ((inventory.get(pci0) or {}).get('mac') or mac0).lower()
+            mac1 = ((inventory.get(pci1) or {}).get('mac') or mac1).lower()
+        if not mac0 or not mac1:
+            raise ValueError('无法读取网口硬件 MAC 地址：网口当前已被 DPDK 接管且无缓存记录，请先释放网口或由管理员执行「重置网口驱动」恢复内核态后再试')
         entry['port_info'] = [
             {'dest_mac': mac1, 'src_mac': mac0},
             {'dest_mac': mac0, 'src_mac': mac1},
@@ -184,8 +188,12 @@ def build_trex_cfg_yaml(port1, port2, net_mode='l2', options=None):
         p0_vlan = _validate_vlan(options.get('port0_vlan'), '端口 0 VLAN')
         p1_vlan = _validate_vlan(options.get('port1_vlan'), '端口 1 VLAN')
 
-        pi0 = {'dest_mac': p0_gw_mac, 'src_mac': mac0}
-        pi1 = {'dest_mac': p1_gw_mac, 'src_mac': mac1}
+        pi0 = {'dest_mac': p0_gw_mac}
+        pi1 = {'dest_mac': p1_gw_mac}
+        if mac0:
+            pi0['src_mac'] = mac0
+        if mac1:
+            pi1['src_mac'] = mac1
         if p0_vlan:
             pi0['vlan'] = p0_vlan
         if p1_vlan:
@@ -193,8 +201,8 @@ def build_trex_cfg_yaml(port1, port2, net_mode='l2', options=None):
         entry['port_info'] = [pi0, pi1]
 
         dut_routes = [
-            {'side': f'端口 0 ({port1}) 静态邻居', 'dut_ip': f'DUT 接口 MAC 应为 {p0_gw_mac}' + (f' (VLAN {p0_vlan})' if p0_vlan else ''), 'route_hint': f'DUT 路由表需将回程流量转发至 TRex MAC {mac0}'},
-            {'side': f'端口 1 ({port2}) 静态邻居', 'dut_ip': f'DUT 接口 MAC 应为 {p1_gw_mac}' + (f' (VLAN {p1_vlan})' if p1_vlan else ''), 'route_hint': f'DUT 路由表需将去程流量转发至 TRex MAC {mac1}'},
+            {'side': f'端口 0 ({port1}) 静态邻居', 'dut_ip': f'DUT 接口 MAC 应为 {p0_gw_mac}' + (f' (VLAN {p0_vlan})' if p0_vlan else ''), 'route_hint': f'DUT 路由表需将回程流量转发至 TRex MAC {mac0 or "端口硬件 MAC"}'},
+            {'side': f'端口 1 ({port2}) 静态邻居', 'dut_ip': f'DUT 接口 MAC 应为 {p1_gw_mac}' + (f' (VLAN {p1_vlan})' if p1_vlan else ''), 'route_hint': f'DUT 路由表需将去程流量转发至 TRex MAC {mac1 or "端口硬件 MAC"}'},
         ]
 
     meta = {

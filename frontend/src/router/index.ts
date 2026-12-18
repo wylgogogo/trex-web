@@ -13,6 +13,7 @@ const router = createRouter({
       children: [
         { path: '', redirect: '/trex' },
         { path: 'trex', name: 'trex', component: () => import('../views/TrexControlView.vue'), meta: { title: 'TRex 打流控制' } },
+        { path: 'trex/tasks', name: 'trex_tasks', component: () => import('../views/TasksView.vue'), meta: { title: '任务中心' } },
         { path: 'network_ports', name: 'network_ports', component: () => import('../views/NetworkPortsView.vue'), meta: { title: '网口配置与绑定' } },
         { path: 'trex/astf-editor', name: 'astf_editor', component: () => import('../views/AstfEditorView.vue'), meta: { title: 'ASTF 协议编排' } },
         { path: 'terminal', name: 'terminal', component: () => import('../views/TerminalView.vue'), meta: { title: 'Web 终端' } },

@@ -9,6 +9,7 @@ import {
   BookOpen,
   ShieldAlert,
   ListChecks,
+  ClipboardList,
   KeyRound,
   LogOut,
   Menu,
@@ -27,12 +28,14 @@ const userAlloc = ref<PortAllocationItem | null>(null)
 const systemOnline = ref(true)
 const mobileMenuOpen = ref(false)
 const clockText = ref(new Date().toLocaleTimeString('zh-CN', { hour12: false }))
+const logoUrl = '/static/trex_logo.png?v=20261218'
 
 let pollTimer: number | undefined
 let clockTimer: number | undefined
 
 const primaryNavItems = [
   { path: '/trex', code: 'TRAFFIC', label: 'TRex 打流控制', icon: Activity },
+  { path: '/trex/tasks', code: 'TASKS', label: '任务中心', icon: ClipboardList },
   { path: '/network_ports', code: 'PORTS', label: '网口配置', icon: Network },
   { path: '/trex/astf-editor', code: 'ASTF', label: 'ASTF 编排', icon: Layers },
   { path: '/terminal', code: 'SHELL', label: 'Web 终端', icon: Terminal },
@@ -107,13 +110,16 @@ onUnmounted(() => {
       :class="mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'"
     >
       <!-- 复古 ASCII / 像素 Logo 区 -->
-      <div class="px-4 py-4 border-b-2 border-[#232C3A] bg-[#0D1117] flex items-center justify-between">
-        <div>
-          <div class="font-arcade text-xs text-[#39FF88] tracking-wider leading-relaxed">
-            TREX-OS
-          </div>
-          <div class="text-[11px] font-mono text-[#29D9FF] mt-1">
-            [ 16-BIT 流量发生器控制台 ]
+      <div class="px-4 py-4 border-b-2 border-[#232C3A] bg-[#0D1117] flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img :src="logoUrl" alt="TRex Logo" class="w-10 h-10 object-contain shrink-0" />
+          <div class="min-w-0">
+            <div class="font-arcade text-xs text-[#39FF88] tracking-wider leading-relaxed">
+              TREX-OS
+            </div>
+            <div class="text-[11px] font-mono text-[#29D9FF] mt-1">
+              [ 16-BIT 流量发生器控制台 ]
+            </div>
           </div>
         </div>
         <button

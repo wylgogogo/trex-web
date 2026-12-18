@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Eye, EyeOff, Lock, Terminal, User } from 'lucide-vue-next'
+import { Eye, EyeOff, Lock, User } from 'lucide-vue-next'
 import { apiJson } from '../api/client'
 import { useAuthStore } from '../stores/auth'
 
@@ -16,6 +16,7 @@ const loading = ref(false)
 const error = ref('')
 const bgVideo = ref('')
 const videoRef = ref<HTMLVideoElement | null>(null)
+const logoUrl = '/static/trex_logo.png?v=20261218'
 
 function ensureVideoPlay() {
   const el = videoRef.value
@@ -90,9 +91,7 @@ async function handleSubmit() {
 
       <div class="p-6 sm:p-7 space-y-5">
         <div class="px-inset p-3.5 flex items-center gap-3">
-          <div class="w-10 h-10 bg-[#163B28] border-2 border-[#39FF88] flex items-center justify-center text-[#39FF88] shrink-0">
-            <Terminal class="w-5 h-5 px-icon" />
-          </div>
+          <img :src="logoUrl" alt="TRex Logo" class="w-11 h-11 object-contain shrink-0" />
           <div>
             <h1 class="font-mono text-base font-bold text-[#E6EDF3]">TRex Web 控制台</h1>
             <p class="text-[11px] font-mono text-[#29D9FF]">高速网络流量发生器 v3.06</p>

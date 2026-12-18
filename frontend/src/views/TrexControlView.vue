@@ -16,6 +16,7 @@ import {
 } from 'lucide-vue-next'
 import { apiJson } from '../api/client'
 import { useAuthStore } from '../stores/auth'
+import { useTrexDraftStore } from '../stores/trexDraft'
 import { useToast } from '../composables/useToast'
 import PixelBar from '../components/PixelBar.vue'
 import type {
@@ -28,6 +29,7 @@ import type {
 } from '../types'
 
 const auth = useAuthStore()
+const trexDraft = useTrexDraftStore()
 const { toast } = useToast()
 
 // 快速网口选择（插线即选即绑）
@@ -44,6 +46,10 @@ const stlForm = reactive({
   config_file: '',
   stl_rate_mode: 'multiplier',
   stl_rate_value: '1',
+  client_start_ip: '',
+  client_end_ip: '',
+  server_start_ip: '',
+  server_end_ip: '',
   duration: 60,
 })
 
@@ -62,8 +68,10 @@ const replayForm = reactive({
   av_num: 5,
   ips_num: 5,
   cps: 10,
-  server_ip: '1.13.1.1 1.13.1.10',
-  client_ip: '2.13.1.1 2.13.1.10',
+  client_start_ip: '2.13.1.1',
+  client_end_ip: '2.13.1.10',
+  server_start_ip: '1.13.1.1',
+  server_end_ip: '1.13.1.10',
   duration: 60,
 })
 
@@ -185,7 +193,15 @@ watch(mode, () => {
   loadModeResources()
 })
 
+let astfLoadSeq = 0
+let skipNextAstfAutoload = false
+
 watch(() => astfForm.config_file, async (val) => {
+  if (skipNextAstfAutoload) {
+    skipNextAstfAutoload = false
+    return
+  }
+  const seq = ++astfLoadSeq
   astfForm.astf_cps = ''
   astfForm.ip_offset = ''
   astfForm.client_start_ip = ''
@@ -195,6 +211,7 @@ watch(() => astfForm.config_file, async (val) => {
   if (!val) return
   try {
     const res = await apiJson<any>(`/trex/astf/profile?filename=${encodeURIComponent(val)}`)
+    if (seq !== astfLoadSeq) return
     if (res.success && res.metadata) {
       const m = res.metadata
       if (m.astf_cps != null) astfForm.astf_cps = String(m.astf_cps)
@@ -209,10 +226,124 @@ watch(() => astfForm.config_file, async (val) => {
   }
 })
 
+let applyingDraft = false
+async function applyDraftTask(task: TrexTask | null) {
+  if (!task || applyingDraft) return
+  applyingDraft = true
+  try {
+    const m = (task.mode || 'stl').toLowerCase()
+    if (m === 'stl' || m === 'astf' || m === 'replay' || m === 're2pcap') {
+      mode.value = m
+      await loadModeResources()
+    }
+    const rp = task.run_params || {}
+    const duration = Number(rp.duration ?? task.duration ?? 60)
+
+    if (m === 'stl') {
+      stlForm.config_file = String(rp.config_file || task.config_file || stlForm.config_file)
+      if (rp.stl_rate_mode) {
+        stlForm.stl_rate_mode = String(rp.stl_rate_mode)
+        stlForm.stl_rate_value = String(rp.stl_rate_value ?? rp.multiplier ?? task.multiplier ?? '1')
+      } else {
+        stlForm.stl_rate_mode = 'multiplier'
+        stlForm.stl_rate_value = String(rp.multiplier ?? task.multiplier ?? '1')
+      }
+      stlForm.client_start_ip = rp.client_start_ip != null ? String(rp.client_start_ip) : ''
+      stlForm.client_end_ip = rp.client_end_ip != null ? String(rp.client_end_ip) : ''
+      stlForm.server_start_ip = rp.server_start_ip != null ? String(rp.server_start_ip) : ''
+      stlForm.server_end_ip = rp.server_end_ip != null ? String(rp.server_end_ip) : ''
+      stlForm.duration = duration
+    } else if (m === 'astf') {
+      const cfg = String(rp.config_file || task.config_file || astfForm.config_file)
+      astfLoadSeq++
+      if (cfg !== astfForm.config_file) {
+        skipNextAstfAutoload = true
+        astfForm.config_file = cfg
+      }
+      astfForm.astf_cps = rp.astf_cps != null ? String(rp.astf_cps) : ''
+      astfForm.ip_offset = rp.ip_offset != null ? String(rp.ip_offset) : ''
+      astfForm.client_start_ip = rp.client_start_ip != null ? String(rp.client_start_ip) : ''
+      astfForm.client_end_ip = rp.client_end_ip != null ? String(rp.client_end_ip) : ''
+      astfForm.server_start_ip = rp.server_start_ip != null ? String(rp.server_start_ip) : ''
+      astfForm.server_end_ip = rp.server_end_ip != null ? String(rp.server_end_ip) : ''
+      astfForm.duration = duration
+    } else if (m === 'replay') {
+      const cParts = String(rp.client_ip || '').trim().split(/\s+/)
+      const sParts = String(rp.server_ip || '').trim().split(/\s+/)
+      replayForm.av_num = Number(rp.av_num ?? 5)
+      replayForm.ips_num = Number(rp.ips_num ?? 5)
+      replayForm.cps = Number(rp.cps ?? 10)
+      replayForm.client_start_ip = String(rp.client_start_ip || cParts[0] || '2.13.1.1')
+      replayForm.client_end_ip = String(rp.client_end_ip || cParts[1] || cParts[0] || '2.13.1.10')
+      replayForm.server_start_ip = String(rp.server_start_ip || sParts[0] || '1.13.1.1')
+      replayForm.server_end_ip = String(rp.server_end_ip || sParts[1] || sParts[0] || '1.13.1.10')
+      replayForm.duration = duration
+    } else if (m === 're2pcap') {
+      re2pcapForm.download_url = String(rp.download_url || '')
+      re2pcapForm.cps = Number(rp.cps ?? 10)
+      re2pcapForm.client_ip = String(rp.client_ip || '2.13.1.1 2.13.1.10')
+      re2pcapForm.server_ip = String(rp.server_ip || '1.13.1.1 1.13.1.10')
+      re2pcapForm.duration = duration
+    }
+    toast.success(`已复制任务 #${task.id} (${m.toUpperCase()}) 的打流参数`)
+  } finally {
+    applyingDraft = false
+  }
+}
+
+watch(() => trexDraft.draft, (val) => {
+  if (val) {
+    const consumed = trexDraft.consumeDraft()
+    if (consumed) applyDraftTask(consumed)
+  }
+})
+
 async function startTask() {
   if (!isReadyToSend.value) {
     toast.error('请先在上方选择并绑定一组网口')
     return
+  }
+
+  let payload: Record<string, any> = { mode: mode.value }
+  if (mode.value === 'stl') {
+    payload = {
+      ...payload,
+      config_file: stlForm.config_file,
+      stl_rate_mode: stlForm.stl_rate_mode,
+      stl_rate_value: stlForm.stl_rate_value,
+      multiplier: stlForm.stl_rate_mode === 'multiplier' ? Number(stlForm.stl_rate_value || 1) : 1,
+      client_start_ip: stlForm.client_start_ip.trim(),
+      client_end_ip: stlForm.client_end_ip.trim(),
+      server_start_ip: stlForm.server_start_ip.trim(),
+      server_end_ip: stlForm.server_end_ip.trim(),
+      duration: Number(stlForm.duration),
+    }
+  } else if (mode.value === 'astf') {
+    payload = { ...payload, ...astfForm, duration: Number(astfForm.duration) }
+  } else if (mode.value === 'replay') {
+    const cs = replayForm.client_start_ip.trim()
+    const ce = replayForm.client_end_ip.trim()
+    const ss = replayForm.server_start_ip.trim()
+    const se = replayForm.server_end_ip.trim()
+    if (!cs || !ce || !ss || !se) {
+      toast.error('请完整填写客户端与服务端的起始和结束 IP')
+      return
+    }
+    payload = {
+      ...payload,
+      av_num: replayForm.av_num,
+      ips_num: replayForm.ips_num,
+      cps: replayForm.cps,
+      client_start_ip: cs,
+      client_end_ip: ce,
+      server_start_ip: ss,
+      server_end_ip: se,
+      client_ip: `${cs} ${ce}`,
+      server_ip: `${ss} ${se}`,
+      duration: Number(replayForm.duration),
+    }
+  } else {
+    payload = { ...payload, ...re2pcapForm, duration: Number(re2pcapForm.duration) }
   }
 
   starting.value = true
@@ -228,23 +359,6 @@ async function startTask() {
   }, 600)
 
   try {
-    let payload: Record<string, any> = { mode: mode.value }
-    if (mode.value === 'stl') {
-      payload = {
-        ...payload,
-        config_file: stlForm.config_file,
-        stl_rate_mode: stlForm.stl_rate_mode,
-        stl_rate_value: stlForm.stl_rate_value,
-        multiplier: stlForm.stl_rate_mode === 'multiplier' ? Number(stlForm.stl_rate_value || 1) : 1,
-        duration: Number(stlForm.duration),
-      }
-    } else if (mode.value === 'astf') {
-      payload = { ...payload, ...astfForm, duration: Number(astfForm.duration) }
-    } else if (mode.value === 'replay') {
-      payload = { ...payload, ...replayForm, duration: Number(replayForm.duration) }
-    } else {
-      payload = { ...payload, ...re2pcapForm, duration: Number(re2pcapForm.duration) }
-    }
 
     const res = await apiJson<{ success: boolean; message?: string; error?: string }>('/trex/start', {
       method: 'POST',
@@ -362,14 +476,24 @@ async function refreshStatus() {
     }
 
     if (res.task && res.live_stats) {
-      const nowLabel = new Date().toLocaleTimeString('zh-CN', { hour12: false })
-      chartHistory.value.push({
-        time: nowLabel,
-        txMbps: Number(((res.live_stats.tx_bps_l1 || res.live_stats.tx_bps || 0) / 1e6).toFixed(2)),
-        rxMbps: Number(((res.live_stats.rx_bps_l1 || res.live_stats.rx_bps || 0) / 1e6).toFixed(2)),
-        txKpps: Number(((res.live_stats.tx_pps || 0) / 1e3).toFixed(2)),
-        rxKpps: Number(((res.live_stats.rx_pps || 0) / 1e3).toFixed(2)),
-      })
+      if (chartHistory.value.length === 0 && Array.isArray(res.stats_history) && res.stats_history.length > 0) {
+        chartHistory.value = res.stats_history.slice(-60).map((pt: any) => ({
+          time: pt.time,
+          txMbps: Number(((pt.tx_bps_l1 || pt.tx_bps || 0) / 1e6).toFixed(2)),
+          rxMbps: Number(((pt.rx_bps_l1 || pt.rx_bps || 0) / 1e6).toFixed(2)),
+          txKpps: Number(((pt.tx_pps || 0) / 1e3).toFixed(2)),
+          rxKpps: Number(((pt.rx_pps || 0) / 1e3).toFixed(2)),
+        }))
+      } else {
+        const nowLabel = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+        chartHistory.value.push({
+          time: nowLabel,
+          txMbps: Number(((res.live_stats.tx_bps_l1 || res.live_stats.tx_bps || 0) / 1e6).toFixed(2)),
+          rxMbps: Number(((res.live_stats.rx_bps_l1 || res.live_stats.rx_bps || 0) / 1e6).toFixed(2)),
+          txKpps: Number(((res.live_stats.tx_pps || 0) / 1e3).toFixed(2)),
+          rxKpps: Number(((res.live_stats.rx_pps || 0) / 1e3).toFixed(2)),
+        })
+      }
       if (chartHistory.value.length > 60) chartHistory.value.shift()
       await nextTick()
       updateChart()
@@ -406,7 +530,13 @@ function handleResize() {
 }
 
 onMounted(async () => {
-  await Promise.all([fetchNics(), loadModeResources(), refreshStatus()])
+  const pendingDraft = trexDraft.consumeDraft()
+  await Promise.all([fetchNics(), refreshStatus()])
+  if (pendingDraft) {
+    await applyDraftTask(pendingDraft)
+  } else {
+    await loadModeResources()
+  }
   window.addEventListener('resize', handleResize)
   await nextTick()
   updateChart()
@@ -591,6 +721,28 @@ onUnmounted(() => {
               </div>
             </div>
 
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-mono text-[#8B9BB4] mb-1">&gt; 客户端起始 IP（可选）</label>
+                <input v-model="stlForm.client_start_ip" type="text" placeholder="留空按模板_" class="px-input w-full px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-mono text-[#8B9BB4] mb-1">&gt; 客户端结束 IP（可选）</label>
+                <input v-model="stlForm.client_end_ip" type="text" placeholder="同起始即单 IP_" class="px-input w-full px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-mono text-[#8B9BB4] mb-1">&gt; 服务端起始 IP（可选）</label>
+                <input v-model="stlForm.server_start_ip" type="text" placeholder="留空按模板_" class="px-input w-full px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-mono text-[#8B9BB4] mb-1">&gt; 服务端结束 IP（可选）</label>
+                <input v-model="stlForm.server_end_ip" type="text" placeholder="同起始即单 IP_" class="px-input w-full px-3 py-2 text-xs" />
+              </div>
+            </div>
+            <div class="text-[11px] font-mono text-[#8B9BB4] -mt-1">
+              &gt; 留空则使用模板默认 IP；仅填起始 IP 时按单 IP 发流，多口时自动双向对调源/目的 IP。
+            </div>
+
             <div>
               <label class="block text-xs font-mono text-[#8B9BB4] mb-1.5">&gt; 持续时间（秒）</label>
               <input v-model.number="stlForm.duration" type="number" min="1" class="px-input w-full px-3 py-2 text-xs" />
@@ -659,12 +811,20 @@ onUnmounted(() => {
             </div>
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-mono text-[#8B9BB4] mb-1">&gt; 客户端 IP 范围</label>
-                <input v-model="replayForm.client_ip" type="text" class="px-input w-full px-3 py-2 text-xs" />
+                <label class="block text-xs font-mono text-[#8B9BB4] mb-1">&gt; 客户端起始 IP</label>
+                <input v-model="replayForm.client_start_ip" type="text" placeholder="2.13.1.1_" class="px-input w-full px-3 py-2 text-xs" />
               </div>
               <div>
-                <label class="block text-xs font-mono text-[#8B9BB4] mb-1">&gt; 服务端 IP 范围</label>
-                <input v-model="replayForm.server_ip" type="text" class="px-input w-full px-3 py-2 text-xs" />
+                <label class="block text-xs font-mono text-[#8B9BB4] mb-1">&gt; 客户端结束 IP</label>
+                <input v-model="replayForm.client_end_ip" type="text" placeholder="2.13.1.10_" class="px-input w-full px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-mono text-[#8B9BB4] mb-1">&gt; 服务端起始 IP</label>
+                <input v-model="replayForm.server_start_ip" type="text" placeholder="1.13.1.1_" class="px-input w-full px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-mono text-[#8B9BB4] mb-1">&gt; 服务端结束 IP</label>
+                <input v-model="replayForm.server_end_ip" type="text" placeholder="1.13.1.10_" class="px-input w-full px-3 py-2 text-xs" />
               </div>
             </div>
             <div>

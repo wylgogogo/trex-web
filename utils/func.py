@@ -6,7 +6,7 @@ import threading
 import time
 import signal
 from utils.log import logger
-from conf.config import TEMP_DIR, TREX_HOME
+from conf.config import BASE_DIR, TEMP_DIR, TREX_HOME
 
 
 class LocalProcessManager:
@@ -128,6 +128,7 @@ class LocalProcessManager:
         candidates = []
         if TREX_HOME:
             candidates.append(TREX_HOME)
+        candidates.append(os.path.join(BASE_DIR, 'trex'))
         if TEMP_DIR:
             candidates.append(os.path.join(TEMP_DIR, 'trex'))
         for pattern in (

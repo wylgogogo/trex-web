@@ -275,7 +275,7 @@ ${methods.join('\n\n')}
         ip_gen = ASTFIPGen(
             dist_client=ASTFIPGenDist(ip_range=[${JSON.stringify(clientRange.start)}, ${JSON.stringify(clientRange.end)}], distribution="seq"),
             dist_server=ASTFIPGenDist(ip_range=[${JSON.stringify(serverRange.start)}, ${JSON.stringify(serverRange.end)}], distribution="seq"),
-            global_cfg=ASTFIPGenGlobal(ip_offset=${JSON.stringify(ipOffset.value)}),
+            glob=ASTFIPGenGlobal(ip_offset=${JSON.stringify(ipOffset.value)}),
         )
         templates = [
 ${calls}
