@@ -118,6 +118,60 @@ sudo bash install.sh
 
 ---
 
+## 界面预览与功能模块说明
+
+### 1. 系统登录
+采用 16-bit 像素风登录界面与自定义 TRex 像素 Logo，支持视频背景展示、账号登录鉴权与新用户注册。
+
+![系统登录](docs/images/01-login.png)
+
+### 2. TRex 打流控制
+顶部展示已识别成对网口的快速「一键绑定」就绪引导；下方支持 **STL / ASTF / REPLAY / RE2PCAP** 四种模式参数配置（支持自定义客户端/服务端 IP 段与循环发流），右侧实时展示 L1 发送/接收带宽、PPS、CPS、丢包率、CPU 占用与 ECharts 双轴动态趋势图。
+
+![TRex 打流控制](docs/images/02-trex-control.png)
+
+### 3. 任务中心
+集中展示当前运行中任务与历史打流任务，支持按状态、模式、用户和关键字快速筛选，点击运行中任务可进入实时图表详情与停止任务，点击历史任务的 `[ 复制 ]` 即可将完整打流参数与 IP 段直接回填到控制页一键复测。
+
+![任务中心](docs/images/03-tasks.png)
+
+### 4. 网口配置 — 仿真网口面板
+顶部实时检测并展示 DPDK 大页内存、`vfio-pci` / `uio_pci` 驱动与 NetworkManager 隔离状态，支持「环境自愈」；下方通过 16-bit 仿真机箱面板自动区分 **SFP+ 光口** 与 **RJ45 电口**、链路通断与占用状态，并支持管理员拖拽编排机箱布局与网卡闪灯识别。
+
+![网口配置-仿真网口面板](docs/images/04-network-panel.png)
+
+### 5. 网口配置 — 转发模式与一键绑定
+选中成对网口后可选择 **透明/桥接（L2）**、**路由（自动 ARP）** 或 **路由（静态 MAC）** 模式，内置常用双臂路由/核心压测/VLAN Trunk 预设，并支持自定义接口 IP、网关、VLAN ID、CPU 核数（`-c`）与协议栈模式，一键生成 `trex_cfg.yaml` 并完成绑定。
+
+![网口配置-转发模式与一键绑定](docs/images/05-network-config.png)
+
+### 6. ASTF 协议编排
+内置 HTTP、DNS、MySQL、Redis、PostgreSQL、SMTP、FTP、SIP、POP3、IMAP、RTSP 等 11 类常用协议模板，支持多业务流组合配比可视化编排、全局 IP 池与总 CPS 饼图统计，右侧同步实时生成并预览可执行 Python 模板源码。
+
+![ASTF 协议编排](docs/images/06-astf-editor.png)
+
+### 7. Web 终端
+基于 Socket.IO 与 PTY 的双路并发 Web 终端，无需额外 SSH 客户端即可直接在浏览器中排查主机网卡、hugepages 与 TRex 进程状态。
+
+![Web 终端](docs/images/07-terminal.png)
+
+### 8. 使用文档
+内置详尽 Markdown 使用指南，涵盖首次起流步骤、STL 速率口径区别、ASTF/RE2PCAP 编排流程及常见故障排查，并支持管理员在线编辑发布文档内容。
+
+![使用文档](docs/images/08-docs.png)
+
+### 9. 任务管理（管理员）
+面向管理员提供全局任务视图，汇总展示所有用户的运行中任务与历史任务，支持按状态筛选与强制停止异常或占用资源的任务。
+
+![任务管理](docs/images/09-admin-tasks.png)
+
+### 10. 主机防火墙（管理员）
+提供可视化宿主机 `iptables` 规则管理界面，支持一键套用「放行 SSH / Web / Ping」常用模板、新增与启停规则以及规则导出备份与导入恢复。
+
+![主机防火墙](docs/images/10-iptables.png)
+
+---
+
 ## 前端二次开发（可选）
 
 如需修改 Vue 3 前端界面，可在开发机执行：
