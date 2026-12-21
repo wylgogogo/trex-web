@@ -256,7 +256,7 @@ def load_or_refresh_inventory():
             'ifname': info['ifname'] or prev.get('ifname'),
             'mac': info['mac'] or prev.get('mac'),
             'iommu_group': info['iommu_group'] if info['iommu_group'] is not None else prev.get('iommu_group'),
-            'is_management': bool(info['is_management'] or prev.get('is_management', False)),
+            'is_management': bool(info['is_management']),
         }
         merged[pci] = record
 

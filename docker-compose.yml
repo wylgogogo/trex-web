@@ -1,6 +1,6 @@
 services:
   trex-web:
-    image: wylgogogo/trex_web:v26.12.18
+    image: wylgogogo/trex_web:v26.12.21
     # 如需基于 Dockerfile 从源码自行构建镜像，请先在项目根目录放置 trex/ 与 pcap_path/ 后取消以下注释：
     # build:
     #   context: .
