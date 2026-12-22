@@ -723,6 +723,27 @@ class _TrexWebAstfProfileWrapper(object):
                 else:
                     ct.fields['cps'] = round(max(target_cps / len(templates), 0.000001), 6)
 
+        for tpl in templates:
+            for side_key in ('client_template', 'server_template'):
+                side_tpl = tpl.fields.get(side_key)
+                prog = getattr(side_tpl, 'program', None) if side_tpl else None
+                cmds = prog.fields.get('commands') if prog and hasattr(prog, 'fields') else None
+                if not isinstance(cmds, list):
+                    continue
+                sanitized_cmds = []
+                for cmd in cmds:
+                    cfields = getattr(cmd, 'fields', None)
+                    if isinstance(cfields, dict) and cfields.get('name') == 'delay' and 'usec' in cfields:
+                        try:
+                            raw_usec = float(cfields['usec'])
+                        except Exception:
+                            raw_usec = 0.0
+                        if raw_usec <= 0:
+                            continue
+                        cfields['usec'] = max(1, int(round(raw_usec)))
+                    sanitized_cmds.append(cmd)
+                prog.fields['commands'] = sanitized_cmds
+
         if hasattr(profile, 'clear_cache'):
             profile.clear_cache()
         return profile

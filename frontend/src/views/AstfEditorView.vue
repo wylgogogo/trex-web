@@ -210,20 +210,28 @@ const generatedCode = computed(() => {
     client_range: [clientRange.start, clientRange.end],
     server_range: [serverRange.start, serverRange.end],
     astf_cps: totalCps.value,
-    flows: flows.value.map(({ id: _id, ...rest }) => rest),
+    flows: flows.value.map(({ id: _id, ...rest }) => ({
+      ...rest,
+      server_port: Math.max(1, Math.min(65535, Math.round(Number(rest.server_port) || (rest.protocol === 'dns' ? 53 : 80)))),
+      repeat: Math.max(1, Math.round(Number(rest.repeat) || 1)),
+      delay_us: Math.max(0, Math.round(Number(rest.delay_us) || 0)),
+      cps: Math.max(0.1, Number(rest.cps) || 1),
+    })),
   }
 
   const methods = flows.value.map((f, idx) => {
     const req = JSON.stringify(f.request_payload || '')
     const resp = JSON.stringify(f.response_payload || '')
-    const rep = Math.max(1, Number(f.repeat) || 1)
-    const dly = Math.max(0, Number(f.delay_us) || 0)
+    const rep = Math.max(1, Math.round(Number(f.repeat) || 1))
+    const dly = Math.max(0, Math.round(Number(f.delay_us) || 0))
     const isUdp = f.protocol === 'dns'
+    const portNum = Math.max(1, Math.min(65535, Math.round(Number(f.server_port) || (isUdp ? 53 : 80))))
+    const cpsVal = Math.max(0.1, Number(f.cps) || 1)
 
     if (isUdp) {
       return `    def create_flow_${idx}(self, ip_gen):
-        prog_c = ASTFProgram(udp=True)
-        prog_s = ASTFProgram(udp=True)
+        prog_c = ASTFProgram(stream=False)
+        prog_s = ASTFProgram(stream=False)
         dns_query = bytes.fromhex("001c1234010000010000000000000464656d6f056c6f63616c0000010001")
         dns_response = bytes.fromhex("002c1234818000010001000000000464656d6f056c6f63616c0000010001c00c000100010000003c000401010101")
         for _ in range(${rep}):
@@ -232,9 +240,9 @@ const generatedCode = computed(() => {
             ${dly > 0 ? `prog_s.delay(${dly})` : '# no delay'}
             prog_s.send_msg(dns_response)
             prog_c.recv_msg(1)
-        assoc = ASTFAssociationRule(port=${Number(f.server_port) || 53})
+        assoc = ASTFAssociationRule(port=${portNum})
         return ASTFTemplate(
-            client_template=ASTFTCPClientTemplate(program=prog_c, ip_gen=ip_gen, port=${Number(f.server_port) || 53}, cps=${Number(f.cps) || 1}),
+            client_template=ASTFTCPClientTemplate(program=prog_c, ip_gen=ip_gen, port=${portNum}, cps=${cpsVal}),
             server_template=ASTFTCPServerTemplate(program=prog_s, assoc=assoc),
             tg_name=${JSON.stringify(f.name || `Flow_${idx + 1}`)}
         )`
@@ -253,9 +261,9 @@ const generatedCode = computed(() => {
             if resp:
                 prog_s.send(resp)
                 prog_c.recv(len(resp))
-        assoc = ASTFAssociationRule(port=${Number(f.server_port) || 80})
+        assoc = ASTFAssociationRule(port=${portNum})
         return ASTFTemplate(
-            client_template=ASTFTCPClientTemplate(program=prog_c, ip_gen=ip_gen, port=${Number(f.server_port) || 80}, cps=${Number(f.cps) || 1}),
+            client_template=ASTFTCPClientTemplate(program=prog_c, ip_gen=ip_gen, port=${portNum}, cps=${cpsVal}),
             server_template=ASTFTCPServerTemplate(program=prog_s, assoc=assoc),
             tg_name=${JSON.stringify(f.name || `Flow_${idx + 1}`)}
         )`
@@ -551,11 +559,11 @@ onUnmounted(() => {
             </div>
             <div>
               <label class="block text-[#8B9BB4] font-mono mb-1">交互轮次</label>
-              <input v-model.number="flows[editingIdx].repeat" type="number" min="1" class="px-input w-full px-2.5 py-1.5" />
+              <input v-model.number="flows[editingIdx].repeat" type="number" min="1" step="1" class="px-input w-full px-2.5 py-1.5" />
             </div>
             <div class="col-span-2">
-              <label class="block text-[#8B9BB4] font-mono mb-1">响应延迟 (us)</label>
-              <input v-model.number="flows[editingIdx].delay_us" type="number" min="0" class="px-input w-full px-2.5 py-1.5" />
+              <label class="block text-[#8B9BB4] font-mono mb-1">响应延迟 (us，整数，0=无延迟)</label>
+              <input v-model.number="flows[editingIdx].delay_us" type="number" min="0" step="1" class="px-input w-full px-2.5 py-1.5" />
             </div>
             <div class="col-span-2">
               <label class="block text-[#8B9BB4] font-mono mb-1">请求载荷</label>
