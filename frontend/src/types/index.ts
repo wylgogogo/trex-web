@@ -67,6 +67,8 @@ export interface NicRow {
 
 export interface DiscoveredNic {
   name: string
+  detected_ifname?: string
+  custom_name?: string
   pci: string
   full_pci: string
   mac: string | null
@@ -80,6 +82,37 @@ export interface DiscoveredNic {
   iommu_group: number | null
   link_up: boolean | null
   link_speed: number | null
+  ipv4_addrs?: string[]
+  is_management?: boolean
+  auto_is_management?: boolean
+  pair_pci?: string
+  pair_name?: string
+  placed: boolean
+  allocated_by: string | null
+}
+
+export interface AdminNicItem {
+  name: string
+  detected_ifname: string
+  custom_name: string
+  pci: string
+  full_pci: string
+  mac: string | null
+  model: string
+  media_type: 'optical' | 'electrical' | 'unknown'
+  speed_gb: number
+  kernel_driver: string
+  current_driver: string | null
+  driver_state: 'dpdk' | 'kernel' | 'unbound'
+  dpdk_ready: boolean
+  iommu_group: number | null
+  link_up: boolean | null
+  link_speed: number | null
+  ipv4_addrs: string[]
+  is_management: boolean
+  auto_is_management: boolean
+  pair_pci: string
+  pair_name: string
   placed: boolean
   allocated_by: string | null
 }

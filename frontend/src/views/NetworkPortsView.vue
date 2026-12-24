@@ -28,6 +28,7 @@ import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
 import PixelLoader from '../components/PixelLoader.vue'
 import type {
+  AdminNicItem,
   CfgSummary,
   DiscoveredNic,
   DpdkEnvironment,
@@ -106,10 +107,22 @@ const previewError = ref('')
 
 // 管理员机箱布局编辑 & 一键识别状态
 const editorMode = ref(false)
+const adminTab = ref<'nics' | 'layout'>('nics')
 const discovering = ref(false)
 const savingLayout = ref(false)
+const savingAdminNicCfg = ref(false)
 const blinkingPort = ref<string | null>(null)
 const discoveredNics = ref<DiscoveredNic[]>([])
+const allNics = ref<AdminNicItem[]>([])
+const managementMode = ref<'auto' | 'manual'>('auto')
+const adminRows = ref<Array<{
+  pci: string
+  name: string
+  detected_ifname: string
+  is_management: boolean
+  pair_pci: string
+  raw: AdminNicItem
+}>>([])
 const managementNics = ref<Array<{ name: string; pci: string; model: string; ipv4_addrs: string[] }>>([])
 const editChassisName = ref('TRex 测试设备前面板')
 const editRows = ref<EditableRow[]>([])
@@ -458,17 +471,169 @@ const activeEditingPort = computed(() => {
   return slot.ports.find((p) => p.position === position) || null
 })
 
+function syncAdminRowsFromAllNics(items: AdminNicItem[]) {
+  adminRows.value = items.map((item) => ({
+    pci: item.pci,
+    name: item.name || item.detected_ifname || item.pci,
+    detected_ifname: item.detected_ifname || item.name || item.pci,
+    is_management: Boolean(item.is_management),
+    pair_pci: item.pair_pci || '',
+    raw: item,
+  }))
+}
+
+function toggleAdminManagement(row: { pci: string; name: string; is_management: boolean; pair_pci: string; raw: AdminNicItem }) {
+  if (!row.is_management) {
+    if (row.raw.allocated_by) {
+      toast.error(`网口 ${row.name} (${row.pci}) 当前已被用户 ${row.raw.allocated_by} 占用，无法设为管理口`)
+      return
+    }
+    row.is_management = true
+    const oldPartner = row.pair_pci
+    row.pair_pci = ''
+    if (oldPartner) {
+      const pRow = adminRows.value.find((r) => r.pci === oldPartner)
+      if (pRow && pRow.pair_pci === row.pci) pRow.pair_pci = ''
+    }
+    for (const r of adminRows.value) {
+      if (r.pair_pci === row.pci) r.pair_pci = ''
+    }
+  } else {
+    const mgmtCount = adminRows.value.filter((r) => r.is_management).length
+    if (mgmtCount <= 1) {
+      toast.error('至少需要保留一个管理网口')
+      return
+    }
+    row.is_management = false
+  }
+}
+
+function updateAdminPair(row: { pci: string; is_management: boolean; pair_pci: string }, partnerPci: string) {
+  if (row.is_management) return
+  const oldPartnerPci = row.pair_pci
+  if (oldPartnerPci && oldPartnerPci !== partnerPci) {
+    const oldPartner = adminRows.value.find((r) => r.pci === oldPartnerPci)
+    if (oldPartner && oldPartner.pair_pci === row.pci) oldPartner.pair_pci = ''
+  }
+
+  if (!partnerPci) {
+    row.pair_pci = ''
+    return
+  }
+
+  const newPartner = adminRows.value.find((r) => r.pci === partnerPci)
+  if (!newPartner || newPartner.is_management || newPartner.pci === row.pci) return
+
+  if (newPartner.pair_pci && newPartner.pair_pci !== row.pci) {
+    const other = adminRows.value.find((r) => r.pci === newPartner.pair_pci)
+    if (other && other.pair_pci === newPartner.pci) other.pair_pci = ''
+  }
+
+  row.pair_pci = newPartner.pci
+  newPartner.pair_pci = row.pci
+}
+
+function resetAdminNicName(row: { name: string; detected_ifname: string }) {
+  row.name = row.detected_ifname
+}
+
+async function saveAdminNicConfig(modeOverride?: 'auto' | 'manual') {
+  savingAdminNicCfg.value = true
+  try {
+    const targetMode: 'auto' | 'manual' = modeOverride || 'manual'
+    const mgmtPcis = adminRows.value.filter((r) => r.is_management).map((r) => r.pci)
+    if (targetMode === 'manual' && mgmtPcis.length === 0) {
+      toast.error('手动模式下至少需要保留一个管理网口')
+      return
+    }
+
+    const nameOverrides: Record<string, string> = {}
+    const pairOverrides: Record<string, string> = {}
+    for (const r of adminRows.value) {
+      const trimmed = r.name.trim()
+      if (!trimmed) {
+        toast.error(`网口 ${r.pci} 的映射名称不能为空`)
+        return
+      }
+      if (trimmed !== r.detected_ifname) {
+        nameOverrides[r.pci] = trimmed
+      }
+      if (!r.is_management && r.pair_pci) {
+        pairOverrides[r.pci] = r.pair_pci
+      }
+    }
+
+    const res = await apiJson<any>('/api/nics/admin/config', {
+      method: 'POST',
+      body: JSON.stringify({
+        management_mode: targetMode,
+        management_pcis: mgmtPcis,
+        name_overrides: nameOverrides,
+        pair_overrides: pairOverrides,
+      }),
+    })
+    if (res.success) {
+      discoveredNics.value = res.nics || []
+      allNics.value = res.all_nics || []
+      managementNics.value = res.management_nics || []
+      managementMode.value = res.management_mode === 'manual' ? 'manual' : 'auto'
+      syncAdminRowsFromAllNics(allNics.value)
+      if (res.rows) {
+        rows.value = res.rows
+        editRows.value = res.rows.map((r: NicRow) => ({
+          id: r.id,
+          title: r.title,
+          slots: r.slots.map((s) => ({
+            id: s.id,
+            title: s.title,
+            type: s.type,
+            cols: s.cols || 4,
+            row_count: s.row_count || (s.layout === 'dual-row' ? 2 : 1),
+            special: Boolean(s.special),
+            ports: s.ports.map((p, idx) => ({
+              name: p.name,
+              pair: p.pair || '',
+              label: p.label || '',
+              pci: p.pci,
+              media_type: p.media_type === 'optical' ? 'optical' : 'electrical',
+              speed_gb: p.speed_gb || 1,
+              position: p.position !== undefined ? p.position : idx,
+            })),
+          })),
+        }))
+      }
+      if (res.allocation_list) allocationList.value = res.allocation_list
+      toast.success(
+        targetMode === 'auto'
+          ? '已恢复自动识别管理口模式，并刷新全部网卡状态'
+          : (res.message || '网卡映射、配对与管理口配置已保存并生效')
+      )
+      await loadNics()
+    } else {
+      toast.error(res.error || '保存失败')
+    }
+  } catch (err: any) {
+    toast.error(err.message || '保存失败')
+  } finally {
+    savingAdminNicCfg.value = false
+  }
+}
+
 async function discoverNics(showToast = true) {
   discovering.value = true
   try {
     const res = await apiJson<any>('/api/nics/discover', { method: 'POST' })
     if (res.success) {
       discoveredNics.value = res.nics || []
+      allNics.value = res.all_nics || []
       managementNics.value = res.management_nics || []
+      managementMode.value = res.management_mode === 'manual' ? 'manual' : 'auto'
+      syncAdminRowsFromAllNics(allNics.value)
       if (showToast) {
         const mgmtNames = managementNics.value.map((m) => `${m.name}(${m.pci})`).join(', ')
         toast.success(
-          `一键识别完成：共发现 ${discoveredNics.value.length} 个可用测试网口` + (mgmtNames ? `（已自动排除管理口: ${mgmtNames}）` : '')
+          `扫描完成：共 ${allNics.value.length || discoveredNics.value.length} 张物理网卡，其中可用测试口 ${discoveredNics.value.length} 个` +
+          (mgmtNames ? `（当前管理口: ${mgmtNames}）` : '')
         )
       }
     } else {
@@ -505,6 +670,7 @@ async function enterEditorMode() {
     })),
   }))
   activeEditTarget.value = null
+  adminTab.value = 'nics'
   editorMode.value = true
   await discoverNics(false)
 }
@@ -578,7 +744,7 @@ function onDropToSlotCell(targetRowIdx: number, targetSlotIdx: number, targetPos
 
     const newPort: EditablePort = {
       name: nic.name,
-      pair: '',
+      pair: nic.pair_name || '',
       label: String(targetPos + 1),
       pci: nic.pci,
       media_type: media,
@@ -891,10 +1057,239 @@ onUnmounted(() => {
     </div>
 
     <!-- ====================================================================== -->
-    <!-- 模式 A：管理员「一键识别网卡 + 拖拽编排仿真机箱」工作台                    -->
+    <!-- 模式 A：管理员「网卡总览/管理口/配对 + 拖拽编排仿真机箱」工作台          -->
     <!-- ====================================================================== -->
     <template v-if="editorMode && auth.isAdmin">
-      <div class="px-card-accent border-[#FFD166]!">
+      <!-- 管理员子页签切换栏 -->
+      <div class="px-card p-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <button
+          type="button"
+          @click="adminTab = 'nics'"
+          class="px-3 py-2.5 border-2 font-mono text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          :class="adminTab === 'nics'
+            ? 'bg-[#2E2510] border-[#FFD166] text-[#FFD166] shadow-[3px_3px_0_#05070A]'
+            : 'bg-[#161B22] border-[#303B4C] text-[#8B9BB4] hover:text-[#E6EDF3] hover:border-[#4A5B73]'"
+        >
+          <ShieldCheck class="w-4 h-4 px-icon shrink-0" />
+          <span>[ 网卡总览 // 管理口与配对设置 ]</span>
+          <span class="px-tag px-tag-cyan text-[10px]! px-1.5! py-0!">{{ adminRows.length }} 口</span>
+        </button>
+
+        <button
+          type="button"
+          @click="adminTab = 'layout'"
+          class="px-3 py-2.5 border-2 font-mono text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          :class="adminTab === 'layout'
+            ? 'bg-[#2E2510] border-[#FFD166] text-[#FFD166] shadow-[3px_3px_0_#05070A]'
+            : 'bg-[#161B22] border-[#303B4C] text-[#8B9BB4] hover:text-[#E6EDF3] hover:border-[#4A5B73]'"
+        >
+          <LayoutGrid class="w-4 h-4 px-icon shrink-0" />
+          <span>[ 仿真机箱布局编排 ]</span>
+        </button>
+      </div>
+
+      <!-- 子页签 1：全量网卡管理（管理口标记 / enpxxx ↔ PCI 映射 / 双向配对） -->
+      <div v-if="adminTab === 'nics'" class="px-card-accent border-[#FFD166]!">
+        <div class="px-card-head">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="px-section-title text-[#FFD166]!">[ 全部物理网卡 // 管理口定义、名称映射与配对 ]</span>
+            <span class="px-tag" :class="managementMode === 'manual' ? 'px-tag-green' : 'px-tag-cyan'">
+              {{ managementMode === 'manual' ? '模式：手动指定管理口' : '模式：自动识别管理口' }}
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              :disabled="discovering"
+              @click="discoverNics(true)"
+              class="px-btn px-btn-cyan px-3 py-1.5 text-xs"
+            >
+              <ScanSearch class="w-3.5 h-3.5 px-icon" />
+              {{ discovering ? '[ 正在扫描... ]' : '[ 一键扫描全部网卡 ]' }}
+            </button>
+            <button
+              type="button"
+              :disabled="savingAdminNicCfg"
+              @click="saveAdminNicConfig('auto')"
+              class="px-btn px-3 py-1.5 text-xs"
+            >
+              <RotateCcw class="w-3.5 h-3.5 px-icon" />
+              [ 恢复自动识别管理口 ]
+            </button>
+            <button
+              type="button"
+              :disabled="savingAdminNicCfg"
+              @click="saveAdminNicConfig('manual')"
+              class="px-btn px-btn-green-solid px-4 py-1.5 text-xs"
+            >
+              <Save class="w-3.5 h-3.5 px-icon" />
+              {{ savingAdminNicCfg ? '[ 正在保存... ]' : '[ 保存网卡与管理口配置 ]' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 space-y-4">
+          <div class="px-inset p-3 text-xs font-mono text-[#8B9BB4] flex flex-wrap items-center gap-2">
+            <span class="px-tag px-tag-yellow">说明</span>
+            <span>
+              手动指定管理口并保存后，即使测试口误接到带 DHCP 的设备也不会被误判为管理口。
+              修改「网口映射名」可自定义显示名 ↔ PCI 对应关系（底层仍按真实 PCI 与内核名操作）；选择「配对网卡」会自动建立双向 1:1 绑定。
+            </span>
+          </div>
+
+          <div class="overflow-x-auto border-2 border-[#303B4C]">
+            <table class="px-table w-full text-xs">
+              <thead>
+                <tr>
+                  <th class="text-left">PCI / 硬件型号</th>
+                  <th class="text-left">系统识别名 / MAC / IP</th>
+                  <th class="text-left">驱动 / 状态</th>
+                  <th class="text-center">管理口标记</th>
+                  <th class="text-left">网口映射名 (enpxxx ↔ PCI)</th>
+                  <th class="text-left">配对网卡（双向）</th>
+                  <th class="text-center">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-if="!adminRows.length">
+                  <td colspan="7" class="text-center py-8 font-mono text-[#8B9BB4]">
+                    暂未扫描到网卡，请点击右上角 [ 一键扫描全部网卡 ]
+                  </td>
+                </tr>
+                <tr
+                  v-for="row in adminRows"
+                  :key="row.pci"
+                  :class="row.is_management ? 'bg-[#12261C]/60' : ''"
+                >
+                  <td class="align-middle whitespace-nowrap">
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-mono font-bold text-[#29D9FF]">{{ row.pci }}</span>
+                      <span
+                        class="px-tag text-[10px]! px-1.5! py-0!"
+                        :class="row.raw.media_type === 'optical' ? 'px-tag-cyan' : 'px-tag-yellow'"
+                      >
+                        {{ row.raw.media_type === 'optical' ? '光口' : '电口' }} {{ row.raw.speed_gb }}G
+                      </span>
+                    </div>
+                    <div class="text-[11px] text-[#8B9BB4] mt-0.5 max-w-[230px] truncate" :title="row.raw.model">
+                      {{ row.raw.model || '-' }}
+                    </div>
+                  </td>
+
+                  <td class="align-middle">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="font-mono text-[#E6EDF3]">{{ row.detected_ifname }}</span>
+                      <span v-if="row.raw.auto_is_management" class="px-tag px-tag-yellow text-[10px]! px-1.5! py-0!">
+                        自动探测默认路由
+                      </span>
+                    </div>
+                    <div class="text-[11px] font-mono text-[#8B9BB4] mt-0.5">
+                      {{ row.raw.mac || '-' }}
+                    </div>
+                    <div v-if="row.raw.ipv4_addrs?.length" class="text-[11px] font-mono text-[#39FF88] mt-0.5">
+                      {{ row.raw.ipv4_addrs.join(', ') }}
+                    </div>
+                  </td>
+
+                  <td class="align-middle whitespace-nowrap">
+                    <div class="flex items-center gap-1.5">
+                      <span
+                        class="px-tag text-[10px]! px-1.5! py-0!"
+                        :class="row.raw.dpdk_ready ? 'px-tag-cyan' : 'px-tag-gray'"
+                      >
+                        {{ row.raw.current_driver || '未绑定' }}
+                      </span>
+                      <span
+                        v-if="row.raw.driver_state === 'kernel'"
+                        class="px-led"
+                        :class="row.raw.link_up ? 'px-led-green' : 'px-led-red'"
+                        :title="row.raw.link_up ? '链路已通' : '未插网线'"
+                      />
+                    </div>
+                    <div class="text-[11px] font-mono mt-0.5">
+                      <span v-if="row.raw.allocated_by" class="text-[#FFD166]">占用: {{ row.raw.allocated_by }}</span>
+                      <span v-else-if="row.raw.placed" class="text-[#39FF88]">已在面板</span>
+                      <span v-else class="text-[#8B9BB4]">未上板</span>
+                    </div>
+                  </td>
+
+                  <td class="align-middle text-center whitespace-nowrap">
+                    <button
+                      type="button"
+                      @click="toggleAdminManagement(row)"
+                      class="px-btn px-2.5 py-1 text-[11px]"
+                      :class="row.is_management ? 'px-btn-green-solid' : ''"
+                    >
+                      {{ row.is_management ? '[ ★ 管理口 ]' : '[ 测试口 ]' }}
+                    </button>
+                  </td>
+
+                  <td class="align-middle min-w-[190px]">
+                    <div class="flex items-center gap-1.5">
+                      <input
+                        v-model="row.name"
+                        type="text"
+                        placeholder="如 enp143s0f0"
+                        class="px-input w-full px-2.5 py-1 text-xs font-mono"
+                      />
+                      <button
+                        v-if="row.name.trim() !== row.detected_ifname"
+                        type="button"
+                        @click="resetAdminNicName(row)"
+                        class="px-btn px-1.5 py-1 text-[10px] shrink-0"
+                        title="恢复系统识别名"
+                      >
+                        还原
+                      </button>
+                    </div>
+                    <div v-if="row.name.trim() !== row.detected_ifname" class="text-[10px] font-mono text-[#FFD166] mt-0.5">
+                      原名: {{ row.detected_ifname }}
+                    </div>
+                  </td>
+
+                  <td class="align-middle min-w-[220px]">
+                    <span v-if="row.is_management" class="text-[11px] font-mono text-[#8B9BB4]">
+                      管理口不参与配对
+                    </span>
+                    <select
+                      v-else
+                      :value="row.pair_pci"
+                      @change="updateAdminPair(row, ($event.target as HTMLSelectElement).value)"
+                      class="px-select w-full px-2.5 py-1 text-xs font-mono"
+                    >
+                      <option value="">-- 未配对 --</option>
+                      <option
+                        v-for="cand in adminRows.filter((c) => !c.is_management && c.pci !== row.pci)"
+                        :key="cand.pci"
+                        :value="cand.pci"
+                      >
+                        {{ cand.name }} ({{ cand.pci }} · {{ cand.raw.speed_gb }}G)
+                      </option>
+                    </select>
+                  </td>
+
+                  <td class="align-middle text-center whitespace-nowrap">
+                    <button
+                      type="button"
+                      @click="blinkPort(row.pci)"
+                      :disabled="blinkingPort === row.pci || row.raw.dpdk_ready"
+                      class="px-btn px-btn-yellow px-2 py-1 text-[11px]"
+                      :title="row.raw.dpdk_ready ? 'DPDK 接管态不支持闪灯' : '闪烁网口灯 5 秒定位'"
+                    >
+                      <Lightbulb class="w-3 h-3 px-icon" />
+                      闪灯
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 子页签 2：原有拖拽编排仿真机箱工作台 -->
+      <div v-if="adminTab === 'layout'" class="px-card-accent border-[#FFD166]!">
         <div class="px-card-head">
           <div class="flex flex-wrap items-center gap-3">
             <span class="px-section-title text-[#FFD166]!">[ 机箱物理布局编排 ]</span>

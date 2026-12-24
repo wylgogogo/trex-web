@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-IMAGE="${1:-wylgogogo/trex_web:v26.12.21}"
+IMAGE="${1:-wylgogogo/trex_web:v26.12.24}"
 PORT="${TREX_WEB_PORT:-5050}"
 
 echo "正在启动 TRex Web Docker 容器 (镜像=${IMAGE}, 端口=${PORT})..."

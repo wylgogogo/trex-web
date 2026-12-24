@@ -11,7 +11,7 @@ TRex Web 是一个基于 **Flask + Socket.IO** 后端与 **Vue 3 + TypeScript + 
 ## Docker 镜像地址
 
 - **Docker Hub 仓库**：`https://hub.docker.com/r/wylgogogo/trex_web`
-- **All-in-One 镜像地址**：`wylgogogo/trex_web:v26.12.21`
+- **All-in-One 镜像地址**：`wylgogogo/trex_web:v26.12.24`
 
 > 该镜像已完整内置 **Python 3.9 + TRex v3.06 + PCAP 样本库 + 预构建像素风前端 + 最新网站图标与多网卡识别规则**，拉取后即可直接运行。
 
@@ -26,7 +26,7 @@ TRex Web 是一个基于 **Flask + Socket.IO** 后端与 **Vue 3 + TypeScript + 
 #### 1. 拉取镜像并直接使用 `docker run` 启动
 
 ```bash
-docker pull wylgogogo/trex_web:v26.12.21
+docker pull wylgogogo/trex_web:v26.12.24
 
 docker run -d \
   --name trex-web \
@@ -43,7 +43,7 @@ docker run -d \
   -v trex_web_dbs:/app/dbs \
   -v trex_web_logs:/app/logs \
   -v trex_web_conf:/app/conf \
-  wylgogogo/trex_web:v26.12.21
+  wylgogogo/trex_web:v26.12.24
 ```
 
 #### 2. 或通过本仓库的 `docker compose` / 一键脚本启动

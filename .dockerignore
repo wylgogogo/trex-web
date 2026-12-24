@@ -18,4 +18,5 @@ logs/
 conf/config_local.py
 conf/network_config.json
 conf/nic_inventory.json
+conf/nic_admin_overrides.json
 pcap_path/.git/

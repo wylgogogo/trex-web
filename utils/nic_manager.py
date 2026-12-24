@@ -11,6 +11,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONF_DIR = os.path.join(BASE_DIR, 'conf')
 INVENTORY_PATH = os.path.join(CONF_DIR, 'nic_inventory.json')
 NETWORK_CONFIG_PATH = os.path.join(CONF_DIR, 'network_config.json')
+ADMIN_OVERRIDES_PATH = os.path.join(CONF_DIR, 'nic_admin_overrides.json')
 NM_UNMANAGED_CONF = '/etc/NetworkManager/conf.d/99-trex-unmanaged.conf'
 
 DPDK_DRIVERS = {'vfio-pci', 'uio_pci_generic', 'igb_uio'}
@@ -230,8 +231,60 @@ def _scan_sysfs_nics():
     return devices
 
 
+def _load_admin_overrides():
+    default = {
+        'management_mode': 'auto',
+        'management_pcis': [],
+        'name_overrides': {},
+        'pair_overrides': {},
+    }
+    if not os.path.exists(ADMIN_OVERRIDES_PATH):
+        return default
+    try:
+        raw = json.loads(Path(ADMIN_OVERRIDES_PATH).read_text(encoding='utf-8'))
+        if not isinstance(raw, dict):
+            return default
+        mode = str(raw.get('management_mode') or 'auto').strip().lower()
+        if mode not in ('auto', 'manual'):
+            mode = 'auto'
+        mgmt_pcis = []
+        seen = set()
+        for item in raw.get('management_pcis') or []:
+            sp = _short_pci(str(item).strip())
+            if sp and sp not in seen:
+                seen.add(sp)
+                mgmt_pcis.append(sp)
+        name_ov = {}
+        for k, v in (raw.get('name_overrides') or {}).items():
+            sp = _short_pci(str(k).strip())
+            sv = str(v or '').strip()
+            if sp and sv:
+                name_ov[sp] = sv
+        pair_ov = {}
+        for k, v in (raw.get('pair_overrides') or {}).items():
+            sk = _short_pci(str(k).strip())
+            sv = _short_pci(str(v or '').strip())
+            if sk and sv and sk != sv:
+                pair_ov[sk] = sv
+        return {
+            'management_mode': mode,
+            'management_pcis': mgmt_pcis,
+            'name_overrides': name_ov,
+            'pair_overrides': pair_ov,
+        }
+    except Exception:
+        return default
+
+
+def _save_admin_overrides(data):
+    os.makedirs(CONF_DIR, exist_ok=True)
+    tmp_path = ADMIN_OVERRIDES_PATH + '.tmp'
+    Path(tmp_path).write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding='utf-8')
+    os.replace(tmp_path, ADMIN_OVERRIDES_PATH)
+
+
 def load_or_refresh_inventory():
-    """加载持久化硬件清单并用实时 sysfs 数据刷新（保留 DPDK 绑定前记录的 ifname/mac/kernel_driver）"""
+    """加载持久化硬件清单并用实时 sysfs 数据与管理员覆盖配置刷新"""
     existing = {}
     if os.path.exists(INVENTORY_PATH):
         try:
@@ -239,11 +292,26 @@ def load_or_refresh_inventory():
         except Exception:
             existing = {}
 
+    overrides = _load_admin_overrides()
+    manual_mgmt_mode = overrides['management_mode'] == 'manual'
+    manual_mgmt_set = set(overrides['management_pcis'])
+    name_overrides = overrides['name_overrides']
+    protected_short_pcis = {_short_pci(p) for p in PROTECTED_MANAGEMENT_PCIS}
+
     live = _scan_sysfs_nics()
     merged = dict(existing)
 
     for pci, info in live.items():
         prev = merged.get(pci, {})
+        detected_ifname = info['ifname'] or prev.get('detected_ifname') or prev.get('ifname')
+        custom_name = (name_overrides.get(pci) or '').strip()
+        effective_ifname = custom_name or detected_ifname
+        auto_is_mgmt = bool(info['is_management'])
+        if manual_mgmt_mode:
+            effective_is_mgmt = (pci in manual_mgmt_set) or (pci in protected_short_pcis)
+        else:
+            effective_is_mgmt = auto_is_mgmt
+
         record = {
             'pci': pci,
             'full_pci': info['full_pci'],
@@ -253,10 +321,13 @@ def load_or_refresh_inventory():
             'media_type': info['media_type'] if info['media_type'] != 'unknown' else prev.get('media_type', 'unknown'),
             'speed_gb': info['speed_gb'] or prev.get('speed_gb', 1),
             'kernel_driver': info['kernel_driver'] if info['kernel_driver'] != 'unknown' else prev.get('kernel_driver', 'unknown'),
-            'ifname': info['ifname'] or prev.get('ifname'),
+            'ifname': effective_ifname,
+            'detected_ifname': detected_ifname,
+            'custom_name': custom_name,
             'mac': info['mac'] or prev.get('mac'),
             'iommu_group': info['iommu_group'] if info['iommu_group'] is not None else prev.get('iommu_group'),
-            'is_management': bool(info['is_management']),
+            'is_management': effective_is_mgmt,
+            'auto_is_management': auto_is_mgmt,
         }
         merged[pci] = record
 
@@ -267,6 +338,8 @@ def load_or_refresh_inventory():
 
 def _build_auto_network_config(inventory):
     """首次部署无 network_config.json 时，按光学/电口类型自动生成默认仿真机箱布局"""
+    overrides = _load_admin_overrides()
+    pair_overrides = overrides.get('pair_overrides') or {}
     optical = []
     electrical = []
     for pci in sorted(inventory.keys()):
@@ -277,6 +350,18 @@ def _build_auto_network_config(inventory):
             optical.append(rec)
         else:
             electrical.append(rec)
+
+    def _resolve_pair_name(items, idx):
+        cur_pci = items[idx]['pci']
+        ov_pci = pair_overrides.get(cur_pci)
+        if ov_pci and ov_pci in inventory and not inventory[ov_pci].get('is_management'):
+            return inventory[ov_pci].get('ifname') or ov_pci
+        if ov_pci is None and not pair_overrides:
+            if idx % 2 == 0 and idx + 1 < len(items):
+                return items[idx + 1].get('ifname') or items[idx + 1]['pci']
+            if idx % 2 == 1:
+                return items[idx - 1].get('ifname') or items[idx - 1]['pci']
+        return ''
 
     slots = []
     if optical:
@@ -292,7 +377,7 @@ def _build_auto_network_config(inventory):
             'ports': [
                 {
                     'name': n.get('ifname') or n['pci'],
-                    'pair': (optical[i + 1].get('ifname') or optical[i + 1]['pci']) if (i % 2 == 0 and i + 1 < len(optical)) else ((optical[i - 1].get('ifname') or optical[i - 1]['pci']) if i % 2 == 1 else ''),
+                    'pair': _resolve_pair_name(optical, i),
                     'label': str(i + 1),
                     'pci': n['pci'],
                     'media_type': 'optical',
@@ -317,7 +402,7 @@ def _build_auto_network_config(inventory):
             'ports': [
                 {
                     'name': n.get('ifname') or n['pci'],
-                    'pair': (electrical[i + 1].get('ifname') or electrical[i + 1]['pci']) if (i % 2 == 0 and i + 1 < len(electrical)) else ((electrical[i - 1].get('ifname') or electrical[i - 1]['pci']) if i % 2 == 1 else ''),
+                    'pair': _resolve_pair_name(electrical, i),
                     'label': str(i + 1),
                     'pci': n['pci'],
                     'media_type': 'electrical',
@@ -480,6 +565,8 @@ def _resolve_port_records(port_names):
     for pci, rec in inventory.items():
         if rec.get('ifname'):
             name_to_pci.setdefault(rec['ifname'], pci)
+        if rec.get('detected_ifname'):
+            name_to_pci.setdefault(rec['detected_ifname'], pci)
 
     resolved = []
     for pname in port_names:
@@ -645,11 +732,11 @@ def prepare_port_pair(port1, port2):
         steps.append(f'为网口对 {port1} ↔ {port2} 选择 DPDK 驱动: {target_driver}')
 
         for rec in records:
-            ifname = rec.get('ifname')
-            if rec.get('current_driver') not in DPDK_DRIVERS and ifname and os.path.exists(f'/sys/class/net/{ifname}'):
-                _run(['ip', 'addr', 'flush', 'dev', ifname])
-                _run(['ip', 'link', 'set', ifname, 'down'])
-                steps.append(f'已清理 {ifname} IP 并置为 down')
+            sysfs_ifname = rec.get('detected_ifname') or rec.get('ifname')
+            if rec.get('current_driver') not in DPDK_DRIVERS and sysfs_ifname and os.path.exists(f'/sys/class/net/{sysfs_ifname}'):
+                _run(['ip', 'addr', 'flush', 'dev', sysfs_ifname])
+                _run(['ip', 'link', 'set', sysfs_ifname, 'down'])
+                steps.append(f'已清理 {sysfs_ifname} IP 并置为 down')
 
         for rec in records:
             msg = _sysfs_bind_pci(rec['full_pci'], target_driver)
@@ -747,11 +834,11 @@ def _build_port_info(port_cfg, slot_type, fallback_position, inventory, live, ip
     dpdk_ready = cur_drv in DPDK_DRIVERS
     driver_state = 'dpdk' if dpdk_ready else ('kernel' if cur_drv else 'unbound')
 
-    ifname = lv.get('ifname') or inv.get('ifname') or name
+    sysfs_ifname = lv.get('ifname') or inv.get('detected_ifname') or inv.get('ifname') or name
     link_up = None
     link_speed = None
     if driver_state == 'kernel':
-        link_up, link_speed = _check_interface_link(ifname)
+        link_up, link_speed = _check_interface_link(sysfs_ifname)
 
     media_type = port_cfg.get('media_type')
     if not media_type or media_type == 'unknown':
@@ -783,7 +870,7 @@ def _build_port_info(port_cfg, slot_type, fallback_position, inventory, live, ip
         'iommu_group': inv.get('iommu_group'),
         'link_up': link_up,
         'link_speed': link_speed,
-        'ipv4_addrs': ipv4_map.get(ifname, []),
+        'ipv4_addrs': ipv4_map.get(sysfs_ifname, []),
         'available': port_cfg.get('available', True),
         'enabled': port_cfg.get('enabled', True),
         'allocated_by': alloc.get('username') if alloc else None,
@@ -848,20 +935,36 @@ def get_all_ports_status(allocations_map=None):
 
 
 def discover_all_nics(allocations_map=None):
-    """管理员一键识别主机上所有可用网卡（自动安全排除管理口）"""
+    """管理员一键识别主机上所有物理网卡（同时返回全量网卡、非管理测试口与管理口列表）"""
     allocations_map = allocations_map or {}
     inventory, live = load_or_refresh_inventory()
+    overrides = _load_admin_overrides()
+    pair_overrides = dict(overrides.get('pair_overrides') or {})
     ipv4_map = _get_ipv4_addrs()
     cfg = _load_network_config(inventory)
 
+    name_to_pci = {}
+    for pci_k, rec_v in inventory.items():
+        if rec_v.get('ifname'):
+            name_to_pci[rec_v['ifname']] = pci_k
+        if rec_v.get('detected_ifname'):
+            name_to_pci.setdefault(rec_v['detected_ifname'], pci_k)
+
     placed_pcis = set()
+    cfg_pairs = {}
     for row in cfg.get('rows', []):
         for slot in row.get('slots', []):
             for p in slot.get('ports', []):
-                if p.get('pci'):
-                    placed_pcis.add(p['pci'])
+                ppci = p.get('pci')
+                if ppci:
+                    placed_pcis.add(ppci)
+                    if p.get('pair'):
+                        partner_pci = name_to_pci.get(p['pair']) or (_short_pci(p['pair']) if _short_pci(p['pair']) in inventory else None)
+                        if partner_pci and partner_pci != ppci:
+                            cfg_pairs[ppci] = partner_pci
 
     nics = []
+    all_nics = []
     management_nics = []
 
     for pci in sorted(inventory.keys()):
@@ -870,26 +973,30 @@ def discover_all_nics(allocations_map=None):
         cur_drv = lv.get('current_driver')
         dpdk_ready = cur_drv in DPDK_DRIVERS
         driver_state = 'dpdk' if dpdk_ready else ('kernel' if cur_drv else 'unbound')
-        ifname = lv.get('ifname') or inv.get('ifname') or pci
-
-        if inv.get('is_management'):
-            management_nics.append({
-                'name': ifname,
-                'pci': pci,
-                'mac': lv.get('mac') or inv.get('mac'),
-                'model': inv.get('model', ''),
-                'ipv4_addrs': ipv4_map.get(ifname, []),
-            })
-            continue
+        sysfs_ifname = lv.get('ifname') or inv.get('detected_ifname') or inv.get('ifname') or pci
+        logical_name = inv.get('ifname') or sysfs_ifname
+        is_mgmt = bool(inv.get('is_management'))
 
         link_up = None
         link_speed = None
         if driver_state == 'kernel':
-            link_up, link_speed = _check_interface_link(ifname)
+            link_up, link_speed = _check_interface_link(sysfs_ifname)
 
-        alloc = allocations_map.get(ifname)
-        nics.append({
-            'name': ifname,
+        alloc = allocations_map.get(logical_name) or allocations_map.get(sysfs_ifname)
+        ipv4_addrs = ipv4_map.get(sysfs_ifname, [])
+
+        pair_pci = ''
+        pair_name = ''
+        if not is_mgmt:
+            cand_pair_pci = pair_overrides.get(pci) or cfg_pairs.get(pci) or ''
+            if cand_pair_pci and cand_pair_pci in inventory and cand_pair_pci != pci and not inventory[cand_pair_pci].get('is_management'):
+                pair_pci = cand_pair_pci
+                pair_name = inventory[cand_pair_pci].get('ifname') or cand_pair_pci
+
+        entry = {
+            'name': logical_name,
+            'detected_ifname': inv.get('detected_ifname') or sysfs_ifname,
+            'custom_name': inv.get('custom_name') or '',
             'pci': pci,
             'full_pci': inv.get('full_pci') or f'0000:{pci}',
             'mac': lv.get('mac') or inv.get('mac'),
@@ -903,14 +1010,173 @@ def discover_all_nics(allocations_map=None):
             'iommu_group': inv.get('iommu_group'),
             'link_up': link_up,
             'link_speed': link_speed,
+            'ipv4_addrs': ipv4_addrs,
+            'is_management': is_mgmt,
+            'auto_is_management': bool(inv.get('auto_is_management', False)),
+            'pair_pci': pair_pci,
+            'pair_name': pair_name,
             'placed': pci in placed_pcis,
             'allocated_by': alloc.get('username') if alloc else None,
-        })
+        }
+        all_nics.append(entry)
+
+        if is_mgmt:
+            management_nics.append({
+                'name': logical_name,
+                'pci': pci,
+                'mac': entry['mac'],
+                'model': entry['model'],
+                'ipv4_addrs': ipv4_addrs,
+            })
+        else:
+            nics.append(entry)
 
     return {
         'nics': nics,
+        'all_nics': all_nics,
         'placed_pcis': sorted(placed_pcis),
         'management_nics': management_nics,
+        'management_mode': overrides['management_mode'],
+        'management_pcis': overrides['management_pcis'],
+    }
+
+
+def save_admin_nic_config(payload, allocations_map=None):
+    """管理员保存全量网卡映射名、管理口定义与双向配对关系"""
+    if not isinstance(payload, dict):
+        raise ValueError('配置数据格式错误')
+
+    allocations_map = allocations_map or {}
+    inventory, _ = load_or_refresh_inventory()
+
+    mgmt_mode = str(payload.get('management_mode') or 'manual').strip().lower()
+    if mgmt_mode not in ('auto', 'manual'):
+        raise ValueError(f'不支持的管理口识别模式: {mgmt_mode}')
+
+    raw_mgmt_pcis = payload.get('management_pcis') or []
+    mgmt_pcis = []
+    mgmt_set = set()
+    for item in raw_mgmt_pcis:
+        pci = _short_pci(str(item).strip())
+        if not pci or pci not in inventory:
+            raise ValueError(f'管理口 PCI 不存在: {item}')
+        if pci in mgmt_set:
+            continue
+        inv = inventory[pci]
+        alloc = allocations_map.get(inv.get('ifname')) or allocations_map.get(inv.get('detected_ifname'))
+        if mgmt_mode == 'manual' and alloc:
+            raise ValueError(f'网口 {inv.get("ifname") or pci} ({pci}) 当前已被用户 {alloc.get("username")} 占用，无法设为管理口')
+        mgmt_set.add(pci)
+        mgmt_pcis.append(pci)
+
+    if mgmt_mode == 'manual' and not mgmt_pcis:
+        raise ValueError('手动模式下至少需要保留一个管理网口')
+
+    raw_name_ov = payload.get('name_overrides') or {}
+    name_overrides = {}
+    name_pattern = re.compile(r'^[A-Za-z0-9._:-]{1,48}$')
+    for k, v in raw_name_ov.items():
+        pci = _short_pci(str(k).strip())
+        if pci not in inventory:
+            raise ValueError(f'名称映射对应的 PCI 不存在: {k}')
+        val = str(v or '').strip()
+        if not val:
+            continue
+        if not name_pattern.match(val):
+            raise ValueError(f'自定义网卡名称不合法: {val}（仅允许字母、数字、._:-，长度 1~48）')
+        detected = inventory[pci].get('detected_ifname') or ''
+        if val != detected:
+            name_overrides[pci] = val
+
+    # 校验所有网卡的有效名称全局唯一
+    seen_names = {}
+    for pci, inv in inventory.items():
+        eff_name = name_overrides.get(pci) or inv.get('detected_ifname') or pci
+        if eff_name in seen_names and seen_names[eff_name] != pci:
+            raise ValueError(f'网卡名称重复: {eff_name} 同时映射到了 {seen_names[eff_name]} 与 {pci}')
+        seen_names[eff_name] = pci
+
+    # 计算最终管理口集合用于校验配对
+    effective_mgmt_set = set(mgmt_pcis) if mgmt_mode == 'manual' else {
+        pci for pci, inv in inventory.items() if inv.get('auto_is_management')
+    }
+    protected_short_pcis = {_short_pci(p) for p in PROTECTED_MANAGEMENT_PCIS}
+    effective_mgmt_set.update(protected_short_pcis)
+
+    # 规范化双向配对映射
+    raw_pair_ov = payload.get('pair_overrides') or {}
+    pair_overrides = {}
+    for k, v in raw_pair_ov.items():
+        a = _short_pci(str(k).strip())
+        b = _short_pci(str(v or '').strip())
+        if not a or not b:
+            continue
+        if a not in inventory:
+            raise ValueError(f'配对 PCI 不存在: {a}')
+        if b not in inventory:
+            raise ValueError(f'配对目标 PCI 不存在: {b}')
+        if a == b:
+            continue
+        if a in effective_mgmt_set or b in effective_mgmt_set:
+            raise ValueError(f'安全拦截：管理网口不能参与打流配对 ({a} <-> {b})')
+        # 清理旧冲突保证严格双向 1:1
+        old_a = pair_overrides.pop(a, None)
+        if old_a and pair_overrides.get(old_a) == a:
+            pair_overrides.pop(old_a, None)
+        old_b = pair_overrides.pop(b, None)
+        if old_b and pair_overrides.get(old_b) == b:
+            pair_overrides.pop(old_b, None)
+        pair_overrides[a] = b
+        pair_overrides[b] = a
+
+    _save_admin_overrides({
+        'management_mode': mgmt_mode,
+        'management_pcis': mgmt_pcis if mgmt_mode == 'manual' else [],
+        'name_overrides': name_overrides,
+        'pair_overrides': pair_overrides,
+    })
+
+    # 立即刷新库存
+    inventory, _ = load_or_refresh_inventory()
+
+    # 同步已存在的 network_config.json（移除新标记为管理口的端口，更新名称与双向配对）
+    if os.path.exists(NETWORK_CONFIG_PATH):
+        try:
+            cfg = json.loads(Path(NETWORK_CONFIG_PATH).read_text(encoding='utf-8'))
+            for row in cfg.get('rows', []):
+                for slot in row.get('slots', []):
+                    new_ports = []
+                    for p in slot.get('ports', []):
+                        pci = _short_pci(str(p.get('pci') or '').strip())
+                        if not pci or pci not in inventory:
+                            continue
+                        if inventory[pci].get('is_management'):
+                            continue
+                        partner_pci = pair_overrides.get(pci)
+                        if partner_pci and partner_pci in inventory and not inventory[partner_pci].get('is_management'):
+                            partner_name = inventory[partner_pci].get('ifname') or partner_pci
+                        else:
+                            partner_name = ''
+                        p['pci'] = pci
+                        p['name'] = inventory[pci].get('ifname') or pci
+                        p['pair'] = partner_name
+                        new_ports.append(p)
+                    slot['ports'] = new_ports
+            tmp_cfg = NETWORK_CONFIG_PATH + '.tmp'
+            Path(tmp_cfg).write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding='utf-8')
+            os.replace(tmp_cfg, NETWORK_CONFIG_PATH)
+        except Exception as exc:
+            logger.warning(f'同步 network_config.json 失败: {exc}')
+
+    logger.info(
+        f'管理员已更新网卡配置: mode={mgmt_mode}, mgmt={mgmt_pcis}, '
+        f'name_overrides={len(name_overrides)}, pairs={len(pair_overrides) // 2}'
+    )
+    disc = discover_all_nics(allocations_map=allocations_map)
+    layout = get_all_ports_status(allocations_map=allocations_map)
+    return {
+        **disc,
+        'layout': layout,
     }
 
 
@@ -1046,7 +1312,7 @@ def blink_port_led(port_or_pci, seconds=5):
     if rec.get('current_driver') in DPDK_DRIVERS:
         return False, f"网口 {rec.get('ifname') or rec['pci']} 当前由 DPDK ({rec['current_driver']}) 接管，释放恢复内核驱动后才支持闪灯定位"
 
-    ifname = rec.get('ifname')
+    ifname = rec.get('detected_ifname') or rec.get('ifname')
     if not ifname or not os.path.exists(f'/sys/class/net/{ifname}'):
         return False, f"未找到内核接口 {ifname or rec['pci']}"
 

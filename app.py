@@ -1882,6 +1882,34 @@ def api_nics_discover():
         return jsonify({'success': False, 'error': str(exc)}), 500
 
 
+@app.route('/api/nics/admin/config', methods=['POST'])
+def api_nics_admin_config():
+    username = session.get('username')
+    if not username:
+        return jsonify({'success': False, 'error': '用户未登录'}), 401
+    if not UserManager.is_admin(username):
+        return jsonify({'success': False, 'error': '需要管理员权限'}), 403
+    try:
+        payload = request.get_json() or {}
+        port_map, allocation_list = _get_port_allocations_snapshot()
+        result = nic_manager.save_admin_nic_config(payload, allocations_map=port_map)
+        layout = result.pop('layout')
+        return jsonify({
+            'success': True,
+            'message': '网卡映射、配对与管理口配置已保存并生效',
+            **result,
+            'chassis_name': layout.get('chassis_name'),
+            'rows': layout['rows'],
+            'ports': layout['ports'],
+            'allocation_list': allocation_list,
+        })
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 400
+    except Exception as exc:
+        logger.error(f'保存管理员网卡配置失败: {exc}')
+        return jsonify({'success': False, 'error': str(exc)}), 500
+
+
 @app.route('/api/nics/layout', methods=['POST'])
 def api_nics_save_layout():
     username = session.get('username')
