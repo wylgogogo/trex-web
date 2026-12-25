@@ -84,19 +84,96 @@ def _validate_vlan(val, label):
     return num
 
 
-def _instance_params(pci1, pci2):
+def _read_pci_numa_node(short_pci):
+    path = Path(f'/sys/bus/pci/devices/0000:{short_pci}/numa_node')
+    try:
+        val = int(path.read_text(encoding='utf-8').strip())
+        return val if val >= 0 else 0
+    except Exception:
+        return 0
+
+
+def _parse_cpulist(text):
+    cpus = []
+    for part in str(text or '').split(','):
+        part = part.strip()
+        if not part:
+            continue
+        if '-' in part:
+            try:
+                lo_s, hi_s = part.split('-', 1)
+                lo, hi = int(lo_s), int(hi_s)
+                if lo <= hi:
+                    cpus.extend(range(lo, hi + 1))
+            except ValueError:
+                continue
+        else:
+            try:
+                cpus.append(int(part))
+            except ValueError:
+                continue
+    return sorted(set(cpus))
+
+
+def _read_numa_cpus(socket_id):
+    path = Path(f'/sys/devices/system/node/node{socket_id}/cpulist')
+    try:
+        return _parse_cpulist(path.read_text(encoding='utf-8').strip())
+    except Exception:
+        return []
+
+
+def _build_numa_platform(pci0, pci1, cores):
+    """当测试网口位于非 0 号 NUMA 节点时，自动生成对应的 platform.dual_if 绑定与内存节点配置"""
+    sock0 = _read_pci_numa_node(pci0)
+    sock1 = _read_pci_numa_node(pci1)
+    socket_id = sock0 if sock0 == sock1 else max(sock0, sock1)
+    if socket_id <= 0:
+        return None
+
+    cpus = _read_numa_cpus(socket_id)
+    if len(cpus) < 3:
+        return None
+
+    master_id = cpus[0]
+    latency_id = cpus[1]
+    dp_pool = cpus[2:]
+    thread_count = max(1, min(int(cores), len(dp_pool)))
+    # 按 PCI 对做确定性分散选择，避免同一 NUMA 节点上的多个实例全部挤在同一个轮询核
+    pair_key = '_'.join(sorted([pci0, pci1]))
+    offset = sum((idx + 1) * ord(ch) for idx, ch in enumerate(pair_key)) % len(dp_pool)
+    dp_threads = [dp_pool[(offset + i) % len(dp_pool)] for i in range(thread_count)]
+    return {
+        'master_thread_id': master_id,
+        'latency_thread_id': latency_id,
+        'dual_if': [
+            {
+                'socket': socket_id,
+                'threads': dp_threads,
+            }
+        ],
+    }
+
+
+def _instance_params(pci1, pci2, speed_gb=None):
     key = tuple(sorted([pci1, pci2]))
     if key in PAIR_INSTANCE_ALLOC:
-        return dict(PAIR_INSTANCE_ALLOC[key])
-    suffix = re.sub(r'[^0-9a-zA-Z]', '_', f'{pci1}_{pci2}')
-    idx = (sum(ord(ch) for ch in suffix) % 30) + 1
-    return {
-        'prefix': f'work_{suffix}',
-        'zmq_pub_port': 4600 + idx * 2,
-        'zmq_rpc_port': 4601 + idx * 2,
-        'port_bandwidth_gb': 1,
-        'mbuf_2048': 65536,
-    }
+        inst = dict(PAIR_INSTANCE_ALLOC[key])
+    else:
+        suffix = re.sub(r'[^0-9a-zA-Z]', '_', f'{pci1}_{pci2}')
+        idx = (sum(ord(ch) for ch in suffix) % 30) + 1
+        inst = {
+            'prefix': f'work_{suffix}',
+            'zmq_pub_port': 4600 + idx * 2,
+            'zmq_rpc_port': 4601 + idx * 2,
+            'port_bandwidth_gb': 1,
+            'mbuf_2048': 65536,
+        }
+    if speed_gb is not None:
+        bw = max(1, int(speed_gb))
+        inst['port_bandwidth_gb'] = bw
+        inst['mbuf_2048'] = 204800 if bw >= 10 else 65536
+    return inst
 
 
 def build_trex_cfg_yaml(port1, port2, net_mode='l2', options=None):
@@ -112,7 +189,8 @@ def build_trex_cfg_yaml(port1, port2, net_mode='l2', options=None):
     mac0 = (r0.get('mac') or '').lower()
     mac1 = (r1.get('mac') or '').lower()
 
-    inst = _instance_params(pci0, pci1)
+    hw_speed_gb = max(int(r0.get('speed_gb') or 1), int(r1.get('speed_gb') or 1))
+    inst = _instance_params(pci0, pci1, speed_gb=hw_speed_gb)
 
     cores = options.get('cores', 1)
     try:
@@ -141,6 +219,10 @@ def build_trex_cfg_yaml(port1, port2, net_mode='l2', options=None):
     }
     if stack:
         entry['stack'] = stack
+
+    platform_cfg = _build_numa_platform(pci0, pci1, cores)
+    if platform_cfg:
+        entry['platform'] = platform_cfg
 
     dut_routes = []
 
